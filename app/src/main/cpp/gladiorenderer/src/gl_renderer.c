@@ -1120,7 +1120,7 @@ void GLRenderer_setRasterPos(GLRenderer* renderer, bool transform, GLfloat x, GL
         vec3_apply_mat4(rasterPos, modelViewMatrix);
         vec3_apply_mat4(rasterPos, projMatrix);
 
-        float dist = (rasterPos[3] == 0.0F) ? 1.0f : 1.0f / rasterPos[3];
+        float dist = (rasterPos[3] == 0.0f) ? 1.0f : 1.0f / rasterPos[3];
         rasterPos[0] *= dist;
         rasterPos[1] *= dist;
         rasterPos[2] *= dist;
@@ -1433,8 +1433,11 @@ void GLRenderer_setDrawBuffer(GLRenderer* renderer, GLenum drawBuffer) {
     if (drawBuffer == GL_NONE || (drawBuffer >= GL_COLOR_ATTACHMENT0 && drawBuffer <= GL_COLOR_ATTACHMENT31)) {
         GLFramebuffer_setDrawBuffers(1, &drawBuffer);
     }
-    else if (renderer->displayBuffer != renderer->clientState.framebuffer[indexOfGLTarget(GL_FRAMEBUFFER)]) {
-        GLFramebuffer_bind(GL_FRAMEBUFFER, renderer->displayBuffer);
+    else if (renderer->displayBuffer != renderer->clientState.framebuffer[indexOfGLTarget(GL_DRAW_FRAMEBUFFER)]) {
+        if (renderer->clientState.framebuffer[indexOfGLTarget(GL_FRAMEBUFFER)] == 0) {
+            GLFramebuffer_bind(GL_FRAMEBUFFER, renderer->displayBuffer);
+        }
+        else GLFramebuffer_bind(GL_DRAW_FRAMEBUFFER, renderer->displayBuffer);
     }
 }
 

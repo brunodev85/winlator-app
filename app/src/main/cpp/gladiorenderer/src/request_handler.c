@@ -253,7 +253,7 @@ void gd_handle_glBlitFramebuffer(GLContext* context) {
     GLenum filter = ArrayBuffer_getInt(&context->inputBuffer);
 
     glBlitFramebuffer(srcX0, srcY0, srcX1, srcY1, dstX0, dstY0, dstX1, dstY1, mask, filter);
-    gd_presentIfFrontBufferBound(context);
+    presentIfFrontBufferBound(context);
 }
 
 void gd_handle_glBufferData(GLContext* context) {
@@ -1039,14 +1039,11 @@ void gd_handle_glFinish(GLContext* context) {
 #ifndef SKIP_GL_FINISH
     glFinish();
 #endif
-    gd_presentIfFrontBufferBound(context);
-
     gl_send(context->clientRing, REQUEST_CODE_GL_FINISH, NULL, 0);
 }
 
 void gd_handle_glFlush(GLContext* context) {
     glFlush();
-    gd_presentIfFrontBufferBound(context);
 }
 
 void gd_handle_glFlushMappedBufferRange(GLContext* context) {
@@ -1055,13 +1052,11 @@ void gd_handle_glFlushMappedBufferRange(GLContext* context) {
     GLsizeiptr length = ArrayBuffer_getInt(&context->inputBuffer);
 
     GLBuffer* buffer = GLBuffer_getBound(target);
-    if (buffer) {
-        if (buffer->mappedData) {
-            void* dstData = glMapBufferRange(target, offset, length, GL_MAP_WRITE_BIT | GL_MAP_UNSYNCHRONIZED_BIT);
-            if (dstData) {
-                memcpy(dstData, buffer->mappedData + offset, length);
-                glUnmapBuffer(target);
-            }
+    if (buffer && buffer->mappedData) {
+        void* dstData = glMapBufferRange(target, offset, length, GL_MAP_WRITE_BIT | GL_MAP_UNSYNCHRONIZED_BIT);
+        if (dstData) {
+            memcpy(dstData, buffer->mappedData + offset, length);
+            glUnmapBuffer(target);
         }
     }
 
