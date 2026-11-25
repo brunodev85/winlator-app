@@ -2,10 +2,10 @@ package com.winlator.xserver.extensions;
 
 import static com.winlator.xserver.XClientRequestHandler.RESPONSE_CODE_SUCCESS;
 
-import com.winlator.renderer.Texture;
 import com.winlator.xconnector.XInputStream;
 import com.winlator.xconnector.XOutputStream;
 import com.winlator.xconnector.XStreamLock;
+import com.winlator.xserver.ChildDrawable;
 import com.winlator.xserver.Drawable;
 import com.winlator.xserver.Window;
 import com.winlator.xserver.XClient;
@@ -73,9 +73,7 @@ public class XComposite extends Extension {
 
         if (updateMode == UpdateMode.REDIRECT_AUTOMATIC.ordinal()) {
             Drawable parentContent = parent.getContent();
-            final Texture texture = parentContent.getTexture();
-            if (texture != null) xServer.getRenderer().xServerView.queueEvent(texture::destroy);
-            parentContent.setTexture(window.getContent().getTexture());
+            parentContent.setChildDrawable(new ChildDrawable(window.getContent(), 0, 0));
         }
     }
 
@@ -92,12 +90,8 @@ public class XComposite extends Extension {
 
         window.removeTag("compositeRedirectParent");
         window.getContent().setOffscreenStorage(false);
+        oldParent.getContent().setChildDrawable(null);
         xServer.windowManager.triggerOnChangeWindowZOrder(window);
-
-        if (updateMode == UpdateMode.REDIRECT_AUTOMATIC.ordinal()) {
-            Drawable parentContent = oldParent.getContent();
-            parentContent.setTexture(new Texture(parentContent));
-        }
     }
 
     @Override

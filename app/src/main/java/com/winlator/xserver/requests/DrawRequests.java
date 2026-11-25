@@ -7,6 +7,7 @@ import com.winlator.xconnector.XOutputStream;
 import com.winlator.xconnector.XStreamLock;
 import com.winlator.xserver.Drawable;
 import com.winlator.xserver.GraphicsContext;
+import com.winlator.xserver.ChildDrawable;
 import com.winlator.xserver.Window;
 import com.winlator.xserver.XClient;
 import com.winlator.xserver.errors.BadDrawable;
@@ -132,8 +133,13 @@ public abstract class DrawRequests {
         if (dstDrawable == null) throw new BadDrawable(dstDrawableId);
 
         if (srcDrawable.isOffscreenStorage() && (srcDrawable.getData() == null || srcDrawable.isUseSharedData())) {
-            dstDrawable.setData(null);
-            dstDrawable.setTexture(srcDrawable.getTexture());
+            synchronized (dstDrawable.renderLock) {
+                ChildDrawable childDrawable = dstDrawable.getChildDrawable();
+                if (childDrawable == null) dstDrawable.setChildDrawable(childDrawable = new ChildDrawable());
+                childDrawable.drawable = srcDrawable;
+                childDrawable.x = dstX;
+                childDrawable.y = dstY;
+            }
 
             if (srcDrawableId != client.xServer.activity.frameRatingWindowId) {
                 Window srcWindow =  client.xServer.windowManager.getWindow(srcDrawableId);
