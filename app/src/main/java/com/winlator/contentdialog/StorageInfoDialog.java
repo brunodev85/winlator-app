@@ -13,12 +13,14 @@ import com.winlator.core.FileUtils;
 import com.winlator.core.StringUtils;
 
 import java.io.File;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
 public class StorageInfoDialog extends ContentDialog {
     public StorageInfoDialog(@NonNull Activity activity, Container container) {
         super(activity, R.layout.container_storage_info_dialog);
-
         setTitle(R.string.storage_info);
         setIcon(R.drawable.icon_info);
 
@@ -53,16 +55,20 @@ public class StorageInfoDialog extends ContentDialog {
         final File driveCDir = new File(rootDir, ".wine/drive_c");
         final File containerCacheDir = new File(rootDir, ".cache");
         final File globalCacheDir = activity.getCacheDir();
-        AtomicLong lastTime = new AtomicLong(System.currentTimeMillis());
+        final AtomicLong lastIdleTimeRef = new AtomicLong(System.nanoTime());
+        final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
 
         final Callback<Long> onAddSize = (size) -> {
             totalSize.addAndGet(size);
-            long currTime = System.currentTimeMillis();
-            int elapsedTime = (int)(currTime - lastTime.get());
-            if (elapsedTime > 30) {
-                activity.runOnUiThread(updateUI);
-                lastTime.set(currTime);
-            }
+            final long frameTime = 1000000000L / 60;
+            long now = System.nanoTime();
+
+            long lastIdleTime = lastIdleTimeRef.get();
+            lastIdleTime = lastIdleTime <= (now - frameTime) ? now + frameTime : lastIdleTime + frameTime;
+            long delayNanos = lastIdleTime - now;
+            lastIdleTimeRef.set(lastIdleTime);
+
+            scheduler.schedule(() -> activity.runOnUiThread(updateUI), delayNanos, TimeUnit.NANOSECONDS);
         };
 
         FileUtils.getSizeAsync(driveCDir, (size) -> {
