@@ -187,6 +187,7 @@
     <string name="copying_files">Копирование файлов...</string>
     <string name="removing_files">Удаление файлов...</string>
     <string name="disable_mouse_input">Отключить ввод с помощью мыши</string>
+    <string name="hide_mouse_cursor">Скрыть курсор мыши</string>
     <string name="move_cursor_to_touchpoint">Переместите курсор в точку касания</string>
     <string name="dpi_font_size">DPI (Размер шрифта)</string>
     <string name="gamepad_model">Модель геймпада</string>
@@ -265,6 +266,7 @@
     <string name="resource_memory_type">Тип памяти ресурса</string>
     <string name="zero_no_limit">0 (Нет ограничений)</string>
     <string name="custom">Пользовательский</string>
+    <string name="native_resolution">Родной</string>
     <string name="minimal">Минимальный</string>
     <string name="trace">Трассировку</string>
     <string name="builtin_wine">Встроенная (Wine)</string>
@@ -299,4 +301,6 @@
     <string name="enable_background_wakelock">Включить wakelock, когда устройство заблокировано</string>
     <string name="save_mem_on_run_from_steam">Экономия памяти при запуске из Steam</string>
     <string name="present_mode">Режим презентации</string>
+    <string name="async_pipeline_creation">Асинхронное создание конвейера</string>
+    <string name="file_location">Расположение файла</string>
 </resources>

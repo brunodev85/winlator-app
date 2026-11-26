@@ -187,6 +187,7 @@
     <string name="copying_files">Copiando Arquivos...</string>
     <string name="removing_files">Removendo Arquivos...</string>
     <string name="disable_mouse_input">Desativar Entrada do Mouse</string>
+    <string name="hide_mouse_cursor">Ocultar cursor do mouse</string>
     <string name="move_cursor_to_touchpoint">Mover o cursor para o ponto de toque</string>
     <string name="dpi_font_size">DPI (Tamanho da Fonte)</string>
     <string name="gamepad_model">Modelo do Gamepad</string>
@@ -265,6 +266,7 @@
     <string name="resource_memory_type">Tipo de Memória de Recurso</string>
     <string name="zero_no_limit">0 (Sem limite)</string>
     <string name="custom">Personalizado</string>
+    <string name="native_resolution">Nativo</string>
     <string name="minimal">Mínimo</string>
     <string name="trace">Trace</string>
     <string name="builtin_wine">Embutido (Wine)</string>
@@ -299,4 +301,6 @@
     <string name="enable_background_wakelock">Ativar wakelock quando o dispositivo está bloqueado</string>
     <string name="save_mem_on_run_from_steam">Economize memória ao executar a partir do Steam</string>
     <string name="present_mode">Modo de Apresentação</string>
+    <string name="async_pipeline_creation">Criação de pipeline assíncrono</string>
+    <string name="file_location">Local do Arquivo</string>
 </resources>

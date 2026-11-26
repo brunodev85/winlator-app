@@ -212,7 +212,13 @@
         <b>2</b> : All in 1, plus disabled the last write barriers
     ]]></string>
     <string name="box64_env_var_help__dynarec_forward" translatable="false">Defines the max allowed forward value when building Block</string>
-    <string name="box64_env_var_help__dynarec_callret" translatable="false">Optimization of CALL/RET opcodes</string>
+    <string name="box64_env_var_help__dynarec_callret" translatable="false"><![CDATA[
+        Optimization of CALL/RET opcodes<br /><br />
+        <b>0</b> : Don\'t optimize CALL/RET, use jump table<br />
+        <b>1</b> : Try to optimize CALL/RET, skipping the jump table when possible<br />
+        <b>2</b> : Try to optimize CALL/RET, skipping the jump table when possible, adding code to handle return to dirty/modified block<br />
+        <b>3</b> : Same as 2, but also track dynablock usage so blocks are not reclaimed while still in use
+    ]]></string>
     <string name="box64_env_var_help__dynarec_wait" translatable="false">Defines whether or not Dynarec will wait for the FillBlock to be ready</string>
     <string name="box64_env_var_help__dynarec_nativeflags" translatable="false">The generated code will use native flags, if possible</string>
     <string name="columns">Columns</string>
@@ -359,4 +365,6 @@
     <string name="fgs_notification_content_else">Winlator is running in the background</string>
     <string name="save_mem_on_run_from_steam">Save memory on run from Steam</string>
     <string name="present_mode">Present Mode</string>
+    <string name="async_pipeline_creation">Async pipeline creation</string>
+    <string name="file_location">File Location</string>
 </resources>
