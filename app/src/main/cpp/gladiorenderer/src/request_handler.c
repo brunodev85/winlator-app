@@ -3318,6 +3318,7 @@ void gd_handle_glVertexAttribPointer(GLContext* context) {
         else if (GLRenderer_useARBProgram(currentRenderer, false)) {
             index = clientState->arbProgram[0]->material->location.attributes[arrayIdx];
         }
+        else println("gladio: unable to resolve vertex attrib index");
         GLRenderer_enableVertexAttribute(currentRenderer, index);
 
         GLVertexArrayObject_setAttribState(clientState, arrayIdx, VERTEX_ATTRIB_DISABLED, true);

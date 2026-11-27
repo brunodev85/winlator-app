@@ -41,7 +41,7 @@ typedef struct GLVertexArrayObject {
     GLuint index = arrayIdx == TEXCOORD_ARRAY_INDEX ? arrayIdx + clientState->activeTexCoord : arrayIdx; \
     GLBuffer* arrayBuffer = GLBuffer_getBound(GL_ARRAY_BUFFER); \
     if (arrayBuffer) { \
-        if (clientState->program || clientState->arbProgram[0]) { \
+        if (clientState->program || clientState->usingARBProgram) { \
             GLVertexArrayObject_setAttribState(clientState, index, VERTEX_ATTRIB_DISABLED, true); \
             GLboolean normalized = type != GL_FLOAT && type != GL_HALF_FLOAT ? GL_TRUE : GL_FALSE; \
             glVertexAttribPointer(INT32_MAX + index, size, type, normalized, stride, pointer); \

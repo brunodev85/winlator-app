@@ -34,7 +34,7 @@ typedef struct GLClientState {
 #else
     ArrayList persistentBuffers;
     GLuint program;
-    GLuint arbProgram[MAX_ARB_PROGRAM_TARGETS];
+    bool usingARBProgram;
 
     struct {
         short unpackRowLength;
@@ -108,7 +108,11 @@ static inline void GLClientState_destroy(GLClientState* clientState) {
 }
 
 static inline bool GLClientState_isLegacyEnabledWithProgram(GLClientState* clientState, int arrayIdx) {
-    bool hasBoundProgram = clientState->program || clientState->arbProgram[0];
+#ifdef GL_SERVER
+    bool hasBoundProgram = clientState->program || ARBProgram_isActive(GL_VERTEX_PROGRAM_ARB);
+#else
+    bool hasBoundProgram = clientState->program || clientState->usingARBProgram;
+#endif
     return clientState->vao->attribs[arrayIdx].state == VERTEX_ATTRIB_LEGACY_ENABLED && hasBoundProgram;
 }
 
