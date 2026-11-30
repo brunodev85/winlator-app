@@ -139,6 +139,12 @@ public class SettingsFragment extends Fragment {
         final CheckBox cbCapturePointerOnExternalMouse = view.findViewById(R.id.CBCapturePointerOnExternalMouse);
         cbCapturePointerOnExternalMouse.setChecked(preferences.getBoolean("capture_pointer_on_external_mouse", true));
 
+        final CheckBox cbMouseAcceleration = view.findViewById(R.id.CBMouseAcceleration);
+        cbMouseAcceleration.setChecked(preferences.getBoolean("mouse_acceleration", false));
+
+        final SeekBar sbMouseAccelerationAmount = view.findViewById(R.id.SBMouseAccelerationAmount);
+        sbMouseAccelerationAmount.setValue(preferences.getFloat("mouse_acceleration_amount", 1.5f));
+
         final CheckBox cbOpenAndroidBrowserFromWine = view.findViewById(R.id.CBOpenAndroidBrowserFromWine);
         cbOpenAndroidBrowserFromWine.setChecked(preferences.getBoolean("open_android_browser_from_wine", true));
 
@@ -229,6 +235,8 @@ public class SettingsFragment extends Fragment {
             editor.putString("box64_preset", Box64PresetManager.getSpinnerSelectedId(sBox64Preset));
             editor.putBoolean("move_cursor_to_touchpoint", cbMoveCursorToTouchpoint.isChecked());
             editor.putBoolean("capture_pointer_on_external_mouse", cbCapturePointerOnExternalMouse.isChecked());
+            editor.putBoolean("mouse_acceleration", cbMouseAcceleration.isChecked());
+            editor.putFloat("mouse_acceleration_amount", sbMouseAccelerationAmount.getValue());
             editor.putFloat("cursor_speed", sbCursorSpeed.getValue() / 100.0f);
             editor.putFloat("cursor_scale", sbCursorSize.getValue() / 100.0f);
             editor.putInt("cursor_color", cpvCursorColor.getColor());
