@@ -40,6 +40,7 @@ public class SeekBar extends AppCompatImageView {
     private final float thumbRadius;
     private final RectF rect = new RectF();
     private String suffix;
+    private float markedValue = Float.NaN;
     private final int colorPrimary = 0xffd7d7d7;
     private final int colorSecondary;
     private LinearGradient glossyEffectGradient;
@@ -66,6 +67,7 @@ public class SeekBar extends AppCompatImageView {
             maxValue = ta.getFloat(R.styleable.SeekBar_maxValue, maxValue);
             suffix = ta.getString(R.styleable.SeekBar_suffix);
             textSize = ta.getDimension(R.styleable.SeekBar_textSize, textSize);
+            markedValue = ta.getFloat(R.styleable.SeekBar_markedValue, markedValue);
 
             setStep(ta.getFloat(R.styleable.SeekBar_step, step));
             setValue(ta.getFloat(R.styleable.SeekBar_value, 0));
@@ -212,6 +214,16 @@ public class SeekBar extends AppCompatImageView {
         paint.setShader(glossyEffectGradient);
         canvas.drawRoundRect(rect, cornerRadius, cornerRadius, paint);
         paint.setShader(null);
+
+        if (!Float.isNaN(markedValue)) {
+            float markedX = thumbRadius + Mathf.clamp((markedValue - minValue) / (maxValue - minValue), 0.0f, 1.0f) * (width - padding);
+            paint.setColor(textColor);
+            paint.setStrokeWidth(UnitUtils.dpToPx(2));
+            canvas.drawLine(markedX, centerY - barHeight * 0.75f, markedX, centerY + barHeight * 0.75f, paint);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setStrokeWidth(1);
+            paint.setColor(colorSecondary);
+        }
 
         canvas.drawCircle(screenCoord, centerY, thumbRadius, paint);
         paint.setColor(getThumbHoleColor());

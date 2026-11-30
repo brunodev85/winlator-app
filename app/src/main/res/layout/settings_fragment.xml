@@ -91,6 +91,28 @@
                         android:layout_height="wrap_content"
                         android:text="@string/capture_pointer_on_external_mouse"
                         android:layout_marginTop="8dp" />
+
+                    <CheckBox
+                        android:id="@+id/CBMouseAcceleration"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/mouse_acceleration"
+                        android:layout_marginTop="8dp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/acceleration_amount" />
+
+                    <com.winlator.widget.SeekBar
+                        android:id="@+id/SBMouseAccelerationAmount"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        app:suffix="x"
+                        app:minValue="1.0"
+                        app:maxValue="2.0"
+                        app:step="0.05"
+                        app:markedValue="1.5" />
                 </LinearLayout>
 
                 <TextView
