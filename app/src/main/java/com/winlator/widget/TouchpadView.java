@@ -419,10 +419,14 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
     @Override
     public boolean onCapturedPointer(View view, MotionEvent event) {
         if (event.getAction() == MotionEvent.ACTION_MOVE) {
-            float dx = event.getX() * sensitivity;
+            float dx = event.getX();
+            for (int i = 0; i < event.getHistorySize(); i++) dx += event.getHistoricalX(i);
+            dx *= sensitivity;
             if (Math.abs(dx) > CURSOR_ACCELERATION_THRESHOLD) dx *= CURSOR_ACCELERATION;
 
-            float dy = event.getY() * sensitivity;
+            float dy = event.getY();
+            for (int i = 0; i < event.getHistorySize(); i++) dy += event.getHistoricalY(i);
+            dy *= sensitivity;
             if (Math.abs(dy) > CURSOR_ACCELERATION_THRESHOLD) dy *= CURSOR_ACCELERATION;
 
             xServer.injectPointerMoveDelta(Mathf.roundPoint(dx), Mathf.roundPoint(dy));
