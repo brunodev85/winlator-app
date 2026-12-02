@@ -194,6 +194,7 @@ static inline bool isCompressedFormat(GLenum format) {
 static inline void convertTexImageFormat(uint32_t target, int* internalformat, uint32_t* format, uint32_t* type, void** imageData, int imageSize) {
     int none = GL_NONE;
     if (!internalformat) internalformat = &none;
+    if (target >= GL_TEXTURE_CUBE_MAP_POSITIVE_X && target <= GL_TEXTURE_CUBE_MAP_NEGATIVE_Z) target = GL_TEXTURE_CUBE_MAP;
 
 #if IS_DEBUG_ENABLED(DEBUG_MODE_TEXTURE_FORMAT)
     static SparseArray debugFormats = {0};
