@@ -417,6 +417,12 @@ void XWindowSwapchain_presentImage(XWindowSwapchain* swapchain, VkContext* conte
     submitInfo.waitSemaphoreCount = waitSemaphoreCount;
     submitInfo.pWaitSemaphores = waitSemaphores;
 
+    VkPipelineStageFlags waitDstStageMask[waitSemaphoreCount];
+    if (waitSemaphoreCount > 0) {
+        for (int i = 0; i < waitSemaphoreCount; i++) waitDstStageMask[i] = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+        submitInfo.pWaitDstStageMask = waitDstStageMask;
+    }
+
     vulkanWrapper.vkQueueSubmit(swapchain->queue, 1, &submitInfo, swapchainImage->fence);
 
     (*swapchain->jmethods->env)->CallVoidMethod(swapchain->jmethods->env, swapchain->jmethods->obj,
