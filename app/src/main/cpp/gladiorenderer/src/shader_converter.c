@@ -39,6 +39,7 @@
 #define FLAG_HAS_OPERATORS (1<<17)
 #define FLAG_BUILTIN_FOG (1<<18)
 #define FLAG_SHADER_EXTENSIONS (1<<19)
+#define FLAG_LEGACY_FTRANSFORM (1<<20)
 
 #define IS_GL_FLOAT_TYPE(type) (type == GL_FLOAT || type == GL_FLOAT_VEC2 || type == GL_FLOAT_VEC3 || type == GL_FLOAT_VEC4)
 #define IS_GL_INT_TYPE(type) (type == GL_INT || type == GL_INT_VEC2 || type == GL_INT_VEC3 || type == GL_INT_VEC4)
@@ -1045,6 +1046,7 @@ static char* implicitConvertFunctionParams(ShaderCode* shaderCode, char* line) {
                 bool isBuiltinTextureFunction = !isBuiltinMathFunction && (strcmp(name, "texture") == 0 ||
                                                                            strcmp(name, "textureLod") == 0 ||
                                                                            strcmp(name, "textureProj") == 0);
+                bool isBuiltinFTransformFunction = strcmp(name, "ftransform") == 0;
                 line[i] = oldChar;
 
                 if (isBuiltinMathFunction) {
@@ -1063,6 +1065,11 @@ static char* implicitConvertFunctionParams(ShaderCode* shaderCode, char* line) {
                         checkBuiltinTextureFunctionParams(shaderCode, line, &i, 2, &ranges, &subwords);
                         IntArray_clear(&ranges);
                     }
+                }
+                else if (isBuiltinFTransformFunction) {
+                    BITMASK_SET(shaderCode->flags, FLAG_LEGACY_FTRANSFORM);
+                    BITMASK_SET(shaderCode->flags, FLAG_BUILTIN_VERTEX);
+                    BITMASK_SET(shaderCode->flags, FLAG_BUILTIN_MODEL_VIEW_PROJECTION_MATRIX);
                 }
                 else checkDeclaredFunctionIntParams(shaderCode, name, line, &i, &subwords);
             }
@@ -1493,6 +1500,12 @@ static void injectBuiltinVariables(ShaderProgram* program, ShaderObject* shader)
             insertCodeLine(shader, mainFunctions[i]->lineEnd, strdup("#endif"));
         }
         free(alphaTestShader);
+    }
+
+    if (shader->code.flags & FLAG_LEGACY_FTRANSFORM) {
+        char* ftransformShader = strdup(SHADER_CHUNK_FTRANSFORM);
+        FOREACH_LINE(ftransformShader, strlen(ftransformShader)+1, insertCodeLine(shader, head++, strdup(line)););
+        free(ftransformShader);
     }
 }
 
@@ -1925,6 +1938,9 @@ void ShaderConverter_getProgramiv(GLuint target, GLenum pname, GLint* params) {
         }
         case GL_PROGRAM_UNDER_NATIVE_LIMITS_ARB:
             *params = 1;
+            break;
+        case GL_OBJECT_SUBTYPE_ARB:
+            *params = GL_PROGRAM_OBJECT_ARB;
             break;
         default:
             println("gladio:getProgramiv: unimplemented pname %x", pname);

@@ -251,15 +251,17 @@ static ShaderMaterial* setCurrentMaterial(GLRenderer* renderer, MaterialOptions*
 }
 
 bool GLRenderer_useARBProgram(GLRenderer* renderer, bool fullUpdate) {
-    if (!ARBProgram_isActive(GL_VERTEX_PROGRAM_ARB) && !ARBProgram_isActive(GL_FRAGMENT_PROGRAM_ARB)) return false;
+    bool vertexProgramActive = ARBProgram_isActive(GL_VERTEX_PROGRAM_ARB);
+    bool fragmentProgramActive = ARBProgram_isActive(GL_FRAGMENT_PROGRAM_ARB);
+    if (!vertexProgramActive && !fragmentProgramActive) return false;
     GLClientState* clientState = &renderer->clientState;
-    ARBProgram* vertexProgram = clientState->arbProgram[indexOfGLTarget(GL_VERTEX_PROGRAM_ARB)];
-    ARBProgram* fragmentProgram = clientState->arbProgram[indexOfGLTarget(GL_FRAGMENT_PROGRAM_ARB)];
+    ARBProgram* vertexProgram = vertexProgramActive ? ARBProgram_getBound(GL_VERTEX_PROGRAM_ARB) : NULL;
+    ARBProgram* fragmentProgram = fragmentProgramActive ? ARBProgram_getBound(GL_FRAGMENT_PROGRAM_ARB) : NULL;
 
     uint8_t numTextures = vertexProgram && fragmentProgram ? MAX(vertexProgram->numTextures, fragmentProgram->numTextures) : MAX_TEXTURES;
     ShaderMaterial* material = vertexProgram ? vertexProgram->material : fragmentProgram->material;
     if (!material) {
-        MaterialOptions options = {false, true, false, false, false, numTextures, vertexProgram, fragmentProgram};
+        MaterialOptions options = {false, true, false, false, true, numTextures, vertexProgram, fragmentProgram};
         material = setCurrentMaterial(renderer, &options);
         if (vertexProgram) vertexProgram->material = material;
         if (fragmentProgram) fragmentProgram->material = material;
@@ -267,7 +269,7 @@ bool GLRenderer_useARBProgram(GLRenderer* renderer, bool fullUpdate) {
     else {
         glUseProgram(material->program);
         if (fullUpdate) {
-            MaterialOptions options = {false, true, false, false, false, numTextures, vertexProgram, fragmentProgram};
+            MaterialOptions options = {false, true, false, false, true, numTextures, vertexProgram, fragmentProgram};
             ShaderMaterial_updateUniforms(material, renderer, &options);
         }
     }
@@ -343,8 +345,8 @@ void GLRenderer_drawImmediate(GLRenderer* renderer) {
         }
     }
 
-    GLBuffer* arrayBuffer = clientState->vao->buffer[indexOfGLTarget(GL_ARRAY_BUFFER)];
-    GLBuffer* elementArrayBuffer = clientState->vao->buffer[indexOfGLTarget(GL_ELEMENT_ARRAY_BUFFER)];
+    GLBuffer* arrayBuffer = GLBuffer_getBound(GL_ARRAY_BUFFER);
+    GLBuffer* elementArrayBuffer = GLBuffer_getBound(GL_ELEMENT_ARRAY_BUFFER);
     glBindBuffer(GL_ARRAY_BUFFER, arrayBuffer ? arrayBuffer->id : 0);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, elementArrayBuffer ? elementArrayBuffer->id : 0);
 }

@@ -17,10 +17,12 @@ static void setupMaterial(ShaderMaterial* material, MaterialOptions* options) {
     if (options->transformVertex) {
         material->location.modelViewMatrix = glGetUniformLocation(material->program, "gd_ModelViewMatrix");
         material->location.projectionMatrix = glGetUniformLocation(material->program, "gd_ProjectionMatrix");
+        material->location.modelViewProjectionMatrix = glGetUniformLocation(material->program, "gd_ModelViewProjectionMatrix");
     }
     else {
         material->location.modelViewMatrix = -1;
         material->location.projectionMatrix = -1;
+        material->location.modelViewProjectionMatrix = -1;
     }
 
     if (options->numTextures >= 1) {
@@ -99,6 +101,7 @@ static const char* getVertexShaderHead() {
     "#if GD_TRANSFORM_VERTEX\n"
         "uniform mat4 gd_ProjectionMatrix;\n"
         "uniform mat4 gd_ModelViewMatrix;\n"
+        "uniform mat4 gd_ModelViewProjectionMatrix;\n"
     "#endif\n"
 
     "#if GD_MAX_LIGHTS > 0\n"
@@ -672,8 +675,16 @@ void ShaderMaterial_updatePointUniforms(ShaderMaterial* material, GLRenderer* re
 
 void ShaderMaterial_updateUniforms(ShaderMaterial* material, GLRenderer* renderer, MaterialOptions* options) {
     if (options->transformVertex) {
-        glUniformMatrix4fv(material->location.modelViewMatrix, 1, GL_FALSE, GLRenderer_getMatrixFromStack(renderer, MODEL_VIEW_MATRIX_INDEX));
-        glUniformMatrix4fv(material->location.projectionMatrix, 1, GL_FALSE, GLRenderer_getMatrixFromStack(renderer, PROJECTION_MATRIX_INDEX));
+        float* modelViewMatrix = GLRenderer_getMatrixFromStack(renderer, MODEL_VIEW_MATRIX_INDEX);
+        float* projectionMatrix = GLRenderer_getMatrixFromStack(renderer, PROJECTION_MATRIX_INDEX);
+        glUniformMatrix4fv(material->location.modelViewMatrix, 1, GL_FALSE, modelViewMatrix);
+        glUniformMatrix4fv(material->location.projectionMatrix, 1, GL_FALSE, projectionMatrix);
+
+        if (material->location.modelViewProjectionMatrix != -1) {
+            float matrix[16];
+            mat4_multiply(matrix, projectionMatrix, modelViewMatrix);
+            glUniformMatrix4fv(material->location.modelViewProjectionMatrix, 1, GL_FALSE, matrix);
+        }
     }
 
     if (options->numTextures >= 1) {

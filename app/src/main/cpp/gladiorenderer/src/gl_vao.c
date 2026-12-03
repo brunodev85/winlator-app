@@ -32,9 +32,9 @@ void GLVertexArrayObject_setAttribState(GLClientState* clientState, GLuint index
 #ifdef GL_SERVER
             vertexAttrib->normalized = false;
             vertexAttrib->type = 0;
-            vertexAttrib->size = 0;
             vertexAttrib->boundArrayBuffer = 0;
 #endif
+            vertexAttrib->size = 0;
             vertexAttrib->pointer = NULL;
             vertexAttrib->stride = 0;
         }

@@ -376,7 +376,10 @@ static void internalReadVertexArrayElement(GLContext* context, int arrayIdx, int
     if (vertexAttrib->pointer) {
         srcValues = vertexAttrib->pointer + (elementIdx - clientState->indexStart) * vertexAttrib->stride;
     }
-    else srcValues = ArrayBuffer_getBytes(&context->inputBuffer, vertexAttrib->stride);
+    else {
+        int itemSize = GLBuffer_getBound(GL_ARRAY_BUFFER) ? vertexAttrib->size * sizeofGLType(vertexAttrib->type) : vertexAttrib->stride;
+        srcValues = ArrayBuffer_getBytes(&context->inputBuffer, itemSize);
+    }
 
     switch (vertexAttrib->type) {
         case GL_FLOAT: {
@@ -523,10 +526,10 @@ bool readUnboundVertexArrays(GLContext* context, GLenum drawMode, int drawCount,
             int size = MIN(4, vertexAttrib->size);
 
             int byteCount = ArrayBuffer_getInt(&context->inputBuffer);
-            void* pointer = ArrayBuffer_getBytes(&context->inputBuffer, byteCount);
+            void* pointer = byteCount == -1 ? (void*)(uint64_t)ArrayBuffer_getInt(&context->inputBuffer) : ArrayBuffer_getBytes(&context->inputBuffer, byteCount);
 
             GLBuffer* oldArrayBuffer = NULL;
-            if (vertexAttrib->size == GL_BGRA) {
+            if (vertexAttrib->size == GL_BGRA && byteCount > 0) {
                 uint64_t offset = (uint64_t)vertexAttrib->pointer;
                 swapPixelsRedBlue(pointer + offset, vertexAttrib->stride, byteCount - offset);
                 oldArrayBuffer = clientState->vao->buffer[indexOfGLTarget(GL_ARRAY_BUFFER)];
@@ -537,7 +540,7 @@ bool readUnboundVertexArrays(GLContext* context, GLenum drawMode, int drawCount,
             }
 
             int location = i;
-            if (legacyEnabledWithProgram || clientState->arbProgram[0]) {
+            if (legacyEnabledWithProgram || ARBProgram_isActive(GL_VERTEX_PROGRAM_ARB)) {
                 if (clientState->program) {
                     location = clientState->program->location.attributes[i];
                 }
@@ -545,7 +548,7 @@ bool readUnboundVertexArrays(GLContext* context, GLenum drawMode, int drawCount,
                 GLRenderer_enableVertexAttribute(currentRenderer, location);
             }
 
-            glVertexAttribPointer(location, size, vertexAttrib->type, vertexAttrib->normalized, vertexAttrib->stride, pointer);
+            if (location != -1) glVertexAttribPointer(location, size, vertexAttrib->type, vertexAttrib->normalized, vertexAttrib->stride, pointer);
             if (oldArrayBuffer) glBindBuffer(GL_ARRAY_BUFFER, oldArrayBuffer->id);
         }
         else if (clientState->vao->attribs[i].state == VERTEX_ATTRIB_LEGACY_ENABLED) {

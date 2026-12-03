@@ -21,8 +21,8 @@ typedef struct GLVertexAttrib {
     bool normalized;
     int type;
     GLuint boundArrayBuffer;
-    int size;
 #endif
+    int size;
     void* pointer;
     short stride;
     uint8_t state;
@@ -50,8 +50,10 @@ typedef struct GLVertexArrayObject {
         pointer = arrayBuffer->mappedData + (uint64_t)pointer; \
     } \
     GLVertexArrayObject_setAttribState(clientState, index, VERTEX_ATTRIB_LEGACY_ENABLED, false); \
-    clientState->vao->attribs[index].stride = stride > 0 ? stride : (size * sizeofGLType(type)); \
-    clientState->vao->attribs[index].pointer = pointer; \
+    GLVertexAttrib* vertexAttrib = &clientState->vao->attribs[index]; \
+    vertexAttrib->size = size * sizeofGLType(type); \
+    vertexAttrib->stride = stride > 0 ? stride : vertexAttrib->size; \
+    vertexAttrib->pointer = pointer; \
     ArrayBuffer_rewind(&outputBuffer); \
     ArrayBuffer_put(&outputBuffer, size); \
     ArrayBuffer_putInt(&outputBuffer, type); \
@@ -66,12 +68,14 @@ typedef struct GLVertexArrayObject {
         GLenum type = ArrayBuffer_getInt(&context->inputBuffer); \
         GLsizei stride = ArrayBuffer_getInt(&context->inputBuffer); \
         GLClientState* clientState = &currentRenderer->clientState; \
-        bool hasBoundProgram = clientState->program || clientState->arbProgram[0]; \
+        bool hasBoundProgram = clientState->program || ARBProgram_isActive(GL_VERTEX_PROGRAM_ARB); \
         GLVertexArrayObject_setAttribState(clientState, arrayIdx, VERTEX_ATTRIB_LEGACY_ENABLED, false); \
-        clientState->vao->attribs[arrayIdx].size = size; \
-        clientState->vao->attribs[arrayIdx].type = type; \
-        clientState->vao->attribs[arrayIdx].normalized = type != GL_FLOAT && type != GL_HALF_FLOAT && hasBoundProgram; \
-        clientState->vao->attribs[arrayIdx].stride = stride > 0 || hasBoundProgram ? stride : (size * sizeofGLType(type)); \
+        GLVertexAttrib* vertexAttrib = &clientState->vao->attribs[arrayIdx]; \
+        vertexAttrib->size = size; \
+        vertexAttrib->type = type; \
+        vertexAttrib->normalized = type != GL_FLOAT && type != GL_HALF_FLOAT && hasBoundProgram; \
+        vertexAttrib->stride = stride > 0 || hasBoundProgram ? stride : (size * sizeofGLType(type)); \
+        vertexAttrib->pointer = NULL; \
     } \
     while (0)
 

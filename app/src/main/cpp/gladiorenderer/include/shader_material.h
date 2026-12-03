@@ -54,6 +54,7 @@ typedef struct ShaderMaterial {
         int attributes[VERTEX_ATTRIB_COUNT];
         int projectionMatrix;
         int modelViewMatrix;
+        int modelViewProjectionMatrix;
         int textureMatrix;
         int alphaTest;
         int useTexture;
