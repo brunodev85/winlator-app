@@ -10,7 +10,6 @@ typedef struct WaitForFencesRequest {
     VkBool32 waitAll;
     uint64_t timeout;
     VkFence* fences;
-    MemoryPool memoryPool;
 } WaitForFencesRequest;
 
 typedef struct WaitSemaphoresRequest {
@@ -26,7 +25,7 @@ static void waitForFencesThread(void* param) {
     VkResult result = vulkanWrapper.vkWaitForFences(req->device, req->fenceCount, req->fences, req->waitAll, req->timeout);
     RingBuffer_write(req->responseRing, &result, sizeof(VkResult));
 
-    mp_free(&req->memoryPool);
+    free(req->fences);
     free(req);
 }
 
@@ -46,11 +45,11 @@ void SynchronizationObjectManager_waitForFences(VkContext* context) {
 
     char* inputBuffer = context->inputBuffer + sizeof(ringid_t);
     uint64_t deviceId;
-    vt_unserialize_vkWaitForFences((VkDevice)&deviceId, &waitForFencesRequest->fenceCount, NULL, &waitForFencesRequest->waitAll, &waitForFencesRequest->timeout, inputBuffer, &waitForFencesRequest->memoryPool);
+    vt_unserialize_vkWaitForFences((VkDevice)&deviceId, &waitForFencesRequest->fenceCount, NULL, &waitForFencesRequest->waitAll, &waitForFencesRequest->timeout, inputBuffer, NULL);
     waitForFencesRequest->device  = VkObject_fromId(deviceId);
 
-    waitForFencesRequest->fences = mp_alloc(&waitForFencesRequest->memoryPool, waitForFencesRequest->fenceCount * sizeof(VkFence));
-    vt_unserialize_vkWaitForFences(VK_NULL_HANDLE, NULL, waitForFencesRequest->fences, NULL, NULL, inputBuffer, &waitForFencesRequest->memoryPool);
+    waitForFencesRequest->fences = malloc(waitForFencesRequest->fenceCount * sizeof(VkFence));
+    vt_unserialize_vkWaitForFences(VK_NULL_HANDLE, NULL, waitForFencesRequest->fences, NULL, NULL, inputBuffer, NULL);
 
     ThreadPool_run(context->threadPool, waitForFencesThread, waitForFencesRequest);
 }
