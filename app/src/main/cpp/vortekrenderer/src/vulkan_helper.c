@@ -10,7 +10,7 @@ DeviceMemoryInfo deviceMemoryInfo = {0};
 
 #if ENABLE_VALIDATION_LAYER
 static VkBool32 debugReportCallback(VkDebugReportFlagsEXT flags, VkDebugReportObjectTypeEXT type, uint64_t object, size_t location, int32_t messageCode, const char *pLayerPrefix, const char *pMessage, void *pUserData) {
-    println("Vulkan (%s): %s", pLayerPrefix, pMessage);
+    if (flags & VK_DEBUG_REPORT_ERROR_BIT_EXT) println("vulkan:error: %s", pMessage);
     return VK_FALSE;
 }
 #endif
@@ -118,7 +118,7 @@ void initVulkanInstance(VkContext* context, VkInstance instance, const VkApplica
 #if ENABLE_VALIDATION_LAYER
     VkDebugReportCallbackCreateInfoEXT debugCreateInfo = {0};
     debugCreateInfo.sType = VK_STRUCTURE_TYPE_DEBUG_REPORT_CREATE_INFO_EXT;
-    debugCreateInfo.flags = VK_DEBUG_REPORT_ERROR_BIT_EXT | VK_DEBUG_REPORT_WARNING_BIT_EXT | VK_DEBUG_REPORT_PERFORMANCE_WARNING_BIT_EXT;
+    debugCreateInfo.flags = VK_DEBUG_REPORT_ERROR_BIT_EXT;
     debugCreateInfo.pfnCallback = debugReportCallback;
 
     vulkanWrapper.vkCreateDebugReportCallback(instance, &debugCreateInfo, NULL, &context->debugReportCallback);
