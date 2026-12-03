@@ -1187,7 +1187,7 @@ void gd_handle_glGenProgramsARB(GLContext* context) {
     GLsizei n = ArrayBuffer_getInt(&context->inputBuffer);
 
     GLuint programs[n];
-    for (int i = 0; i < n; i++) programs[i] = ARBProgram_create()->id;
+    for (int i = 0; i < n; i++) programs[i] = ARBProgram_create();
     gl_send(context->clientRing, REQUEST_CODE_GL_GEN_PROGRAMS_ARB, programs, sizeof(programs));
 }
 
@@ -1447,7 +1447,15 @@ void gd_handle_glGetObjectParameterfvARB(GLContext* context) {
 }
 
 void gd_handle_glGetObjectParameterivARB(GLContext* context) {
-    println(MSG_DEBUG_UNIMPLEMENTED_FUNC, "glGetObjectParameterivARB");
+    GLuint obj = ArrayBuffer_getInt(&context->inputBuffer);
+    GLenum pname = ArrayBuffer_getInt(&context->inputBuffer);
+
+    GLint params = 0;
+    if (ShaderConverter_getProgram(obj)) {
+        ShaderConverter_getProgramiv(obj, pname, &params);
+    }
+    else ShaderConverter_getShaderiv(obj, pname, &params);
+    gl_send(context->clientRing, REQUEST_CODE_GL_GET_OBJECT_PARAMETERIV_ARB, &params, sizeof(GLint));
 }
 
 void gd_handle_glGetPixelMapfv(GLContext* context) {
