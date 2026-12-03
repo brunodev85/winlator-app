@@ -4,7 +4,7 @@
 #include "vortek.h"
 #include "xwindow_swapchain.h"
 #include "texture_decoder.h"
-#include "async_pipeline_creator.h"
+#include "async_pipeline_manager.h"
 #include "synchronization_object_manager.h"
 
 typedef struct VkContext {
@@ -18,6 +18,7 @@ typedef struct VkContext {
     uint64_t totalAllocationSize;
     uint8_t presentMode;
     uint16_t maxFramerate;
+    bool asyncPipelineCreation;
 
     bool hasExternalMemoryFd;
     bool hasExternalMemoryDMABuf;
@@ -49,6 +50,8 @@ typedef struct VkContext {
     uint8_t engineID;
     uint32_t engineVersion;
     VkDriverId driverID;
+
+    AsyncPipelineManager asyncPipelineManager;
 } VkContext;
 
 typedef struct ExtraDataRequest {

@@ -58,13 +58,20 @@ static void* requestHandlerThread(void* param) {
             context->inputBufferSize = extraDataRequest->size;
             context->inputBuffer = extraDataRequest->data;
         }
-
+        else if (requestCode == REQUEST_CODE_GET_PIPELINE_READY) {
+            uint64_t pendingPipelineId = *(uint64_t*)(context->inputBuffer + 0);
+            VkPipeline pipeline = AsyncPipelineManager_getHandle(&context->asyncPipelineManager, pendingPipelineId);
+            uint64_t pipelineId = pipeline ? (uint64_t)pipeline : 0;
+            vt_send(context->clientRing, pipeline ? VK_SUCCESS : VK_NOT_READY, &pipelineId, sizeof(uint64_t));
+        }
+        else {
 #if DEBUG_MODE
-        println("handleRequest name=%s size=%d", requestCodeToString(requestCode), context->inputBufferSize);
+            println("handleRequest name=%s size=%d", requestCodeToString(requestCode), context->inputBufferSize);
 #endif
 
-        HandleRequestFunc handleRequestFunc = getHandleRequestFunc(requestCode);
-        if (handleRequestFunc) handleRequestFunc(context);
+            HandleRequestFunc handleRequestFunc = getHandleRequestFunc(requestCode);
+            if (handleRequestFunc) handleRequestFunc(context);
+        }
 
         mp_free(&context->memoryPool);
 
@@ -121,6 +128,7 @@ VkContext* createVkContext(JNIEnv* env, jobject obj, int clientFd, jobject optio
     context->presentMode = getJFieldByName(env, options, "presentMode", "B").b;
     context->exposedDeviceExtensions = jstringArrayToCharArray(env, exposedDeviceExtensions);
     context->maxFramerate = getJFieldByName(env, options, "maxFramerate", "S").s;
+    context->asyncPipelineCreation = getJFieldByName(env, options, "asyncPipelineCreation", "Z").b;
 
     if (context->maxFramerate > 0) context->presentMode = indexOfPresentMode(VK_PRESENT_MODE_FIFO_KHR);
     if (context->presentMode == indexOfPresentMode(VK_PRESENT_MODE_FIFO_KHR) && context->maxFramerate == 0) {
@@ -128,6 +136,7 @@ VkContext* createVkContext(JNIEnv* env, jobject obj, int clientFd, jobject optio
     }
 
     pthread_mutex_init(&context->extraDataRequestsMutex, NULL);
+    pthread_mutex_init(&context->asyncPipelineManager.pendingPipelinesMutex, NULL);
 
     mp_init(&context->memoryPool, MEMORY_POOL_MAX_SIZE);
     context->threadPool = ThreadPool_init(THREAD_POOL_NUM_THREADS);
@@ -188,6 +197,8 @@ void destroyVkContext(JNIEnv* env, VkContext* context) {
 
     ArrayList_free(&context->extraDataRequests, true);
     pthread_mutex_destroy(&context->extraDataRequestsMutex);
+
+    AsyncPipelineManager_destroy(&context->asyncPipelineManager);
 
     MEMFREE(context->memoryPool.data);
     free(context);

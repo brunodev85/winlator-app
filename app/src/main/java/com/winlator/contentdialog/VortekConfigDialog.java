@@ -2,6 +2,7 @@ package com.winlator.contentdialog;
 
 import android.content.Context;
 import android.view.View;
+import android.widget.CheckBox;
 import android.widget.Spinner;
 
 import com.winlator.R;
@@ -31,6 +32,7 @@ public class VortekConfigDialog extends ContentDialog {
         final MultiSelectionComboBox mscbExposedExtensions = findViewById(R.id.MSCBExposedExtensions);
         final Spinner sPresentMode = findViewById(R.id.SPresentMode);
         final Spinner sFramerate = findViewById(R.id.SFramerate);
+        final CheckBox cbAsyncPipelineCreation = findViewById(R.id.CBAsyncPipelineCreation);
 
         final String[] deviceExtensions = GPUHelper.vkGetDeviceExtensions();
         mscbExposedExtensions.setPopupWindowWidth(360);
@@ -59,6 +61,7 @@ public class VortekConfigDialog extends ContentDialog {
         sResourceMemoryType.setSelection(config.getInt("resourceMemoryType"));
         sPresentMode.setSelection(config.getInt("presentMode", DEFAULT_PRESENT_MODE.ordinal()), false);
         AppUtils.setSpinnerSelectionFromIdentifier(sFramerate, config.get("framerate", "0"));
+        cbAsyncPipelineCreation.setChecked(config.getBoolean("asyncPipelineCreation"));
 
         setOnConfirmCallback(() -> {
             KeyValueSet newConfig = new KeyValueSet();
@@ -69,6 +72,7 @@ public class VortekConfigDialog extends ContentDialog {
             newConfig.put("resourceMemoryType", sResourceMemoryType.getSelectedItemPosition());
             newConfig.put("presentMode", sPresentMode.getSelectedItemPosition());
             newConfig.put("framerate", StringUtils.parseNumber(sFramerate.getSelectedItem()));
+            newConfig.put("asyncPipelineCreation", cbAsyncPipelineCreation.isChecked());
 
             String[] selectedItems = mscbExposedExtensions.getSelectedItems();
             if (selectedItems.length > 0) {
