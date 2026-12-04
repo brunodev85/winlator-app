@@ -117,10 +117,14 @@ typedef struct GLState {
         bool smooth;
     } point;
 
+    struct {
+        float ambient[4];
+        bool twoSide;
+        bool localViewer;
+    } lightModel;
+
     float color[4];
     float normal[3];
-    float lightModelAmbient[4];
-    bool lightModelTwoSide;
     float texCoords[MAX_TEXTURES][4];
     TexEnv texEnv[MAX_TEXTURES];
     uint8_t enabledTextures[MAX_TEXTURES];

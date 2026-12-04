@@ -65,9 +65,8 @@ typedef struct ShaderMaterial {
 
         int lights[MAX_LIGHTS][7];
         int numLights;
-        int lightModelAmbient;
+        int lightModel[3];
         int colorMaterial;
-        int twoSide;
 
         int materials[2][5];
     } location;

@@ -72,7 +72,7 @@ void GLRenderer_initOnEGLContext(GLRenderer* renderer) {
 
     memcpy(renderer->state.color, color, sizeof(color));
     memcpy(renderer->state.normal, normal, sizeof(normal));
-    memcpy(renderer->state.lightModelAmbient, lightModelAmbient, sizeof(lightModelAmbient));
+    memcpy(renderer->state.lightModel.ambient, lightModelAmbient, sizeof(lightModelAmbient));
 
     for (int i = 0; i < MAX_TEXTURES; i++) {
         memcpy(renderer->state.texCoords[i], texCoord, sizeof(texCoord));
@@ -721,12 +721,14 @@ void GLRenderer_setLightParams(GLRenderer* renderer, GLenum id, GLenum pname, vo
 void GLRenderer_setLightModelParams(GLRenderer* renderer, GLenum pname, GLfloat* params) {
     switch (pname) {
         case GL_LIGHT_MODEL_AMBIENT:
-            memcpy(renderer->state.lightModelAmbient, params, sizeof(renderer->state.lightModelAmbient));
+            memcpy(renderer->state.lightModel.ambient, params, sizeof(renderer->state.lightModel.ambient));
             break;
         case GL_LIGHT_MODEL_TWO_SIDE:
-            renderer->state.lightModelTwoSide = params[0] != 0.0f;
+            renderer->state.lightModel.twoSide = params[0] != 0.0f;
             break;
         case GL_LIGHT_MODEL_LOCAL_VIEWER:
+            renderer->state.lightModel.localViewer = params[0] != 0.0f;
+            break;
         case GL_LIGHT_MODEL_COLOR_CONTROL:
             break;
         default:
