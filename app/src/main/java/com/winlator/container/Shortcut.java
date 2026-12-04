@@ -41,7 +41,7 @@ public class Shortcut {
             String wmClass = "";
             String section = "";
 
-            final short[] iconSizes = {64, 48, 32, 24, 16, 128, 256};
+            final short[] iconSizes = {256, 128, 96, 80, 72, 64, 48, 40, 32, 24, 20, 16};
             int index;
             for (String line : FileUtils.readLines(file, true)) {
                 if (line.startsWith("#")) continue;
@@ -59,8 +59,13 @@ public class Shortcut {
                         if (key.equals("Icon")) {
                             for (short iconSize : iconSizes) {
                                 iconFile = new File(container.getIconsDir(iconSize), value+".png");
-                                if (iconFile.isFile()){
-                                    icon = BitmapFactory.decodeFile(iconFile.getPath());
+                                if (iconFile.isFile()) {
+                                    BitmapFactory.Options options = null;
+                                    if (iconSize >= 256) {
+                                        options = new BitmapFactory.Options();
+                                        options.inSampleSize = iconSize / 128;
+                                    }
+                                    icon = BitmapFactory.decodeFile(iconFile.getPath(), options);
                                     break;
                                 }
                             }
