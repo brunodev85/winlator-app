@@ -56,7 +56,7 @@ public class WineD3DConfigDialog extends ContentDialog {
         cbStrictShaderMath.setChecked(config.getInt("strict_shader_math", 1) != 0);
 
         final Spinner sVideoMemorySize = findViewById(R.id.SVideoMemorySize);
-        final String videoMemorySize = config.get("VideoMemorySize", "2048");
+        final String videoMemorySize = config.get("VideoMemorySize", "4096");
         AppUtils.setSpinnerSelectionFromMemorySize(sVideoMemorySize, videoMemorySize);
 
         setOnConfirmCallback(() -> {
@@ -89,7 +89,7 @@ public class WineD3DConfigDialog extends ContentDialog {
             "VideoPciVendorID="+config.getHexString("VideoPciVendorID", 4318),
             "OffscreenRenderingMode="+config.get("OffscreenRenderingMode", "fbo"),
             "strict_shader_math="+config.getHexString("strict_shader_math", 1),
-            "VideoMemorySize="+config.get("VideoMemorySize", "2048")
+            "VideoMemorySize="+config.get("VideoMemorySize", "4096")
         ));
     }
 }
