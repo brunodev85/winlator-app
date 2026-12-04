@@ -22,6 +22,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicReference;
 
 public abstract class GeneralComponents {
     public enum InstallMode {DOWNLOAD, FILE, BOTH}
@@ -105,7 +106,10 @@ public abstract class GeneralComponents {
             if (this == Type.SOUNDFONT || this == ADRENOTOOLS_DRIVER) {
                 installMode = InstallMode.FILE;
             }
-            else if (this == Type.WINED3D || this == Type.DXVK || this == Type.VKD3D) {
+            else if (this == Type.WINED3D ||
+                     this == Type.DXVK ||
+                     this == Type.VKD3D ||
+                     this == Type.BOX64) {
                 installMode = InstallMode.BOTH;
             }
             else installMode = InstallMode.DOWNLOAD;
@@ -248,21 +252,24 @@ public abstract class GeneralComponents {
 
         for (int i = 0; i < filesJSONArray.length(); i++) {
             JSONObject fileJSONObject = filesJSONArray.getJSONObject(i);
-            String target = fileJSONObject.getString("target");
-            File file = null;
+            final String source = fileJSONObject.getString("source");
+            final String target = fileJSONObject.getString("target");
 
+            String parentName = null;
             if (target.contains("system32")) {
-                file = new File(tempDir, "system32/"+FileUtils.getName(target));
+                parentName = tempDir+"/system32/";
             }
             else if (target.contains("syswow64")) {
-                file = new File(tempDir, "syswow64/"+FileUtils.getName(target));
+                parentName = tempDir+"/syswow64/";
+            }
+            else if (target.startsWith("/")) {
+                parentName = tempDir+FileUtils.getDirname(target);
             }
 
-            if (file != null) {
-                File parent = file.getParentFile();
+            if (parentName != null) {
+                final File parent = new File(parentName);
                 parent.mkdirs();
-                final String source = fileJSONObject.getString("source");
-                TarCompressorUtils.extract(compressedType, originFile, tempDir, (destination, size) -> destination.getPath().endsWith(source) ? destination : null);
+                TarCompressorUtils.extract(compressedType, originFile, tempDir, (destination, size) -> destination.getPath().endsWith(source) ? new File(parent, FileUtils.getName(source)) : null);
             }
         }
 
@@ -279,6 +286,7 @@ public abstract class GeneralComponents {
 
             try {
                 File source = new File(path);
+                boolean deleteSource = false;
                 switch (type) {
                     case SOUNDFONT: {
                         String filename = FileUtils.getName(path);
@@ -299,6 +307,14 @@ public abstract class GeneralComponents {
                         }
                         break;
                     }
+                    case BOX64:
+                        AtomicReference<String> filenameRef = new AtomicReference<>("");
+                        byte[] zippedContent = ZipUtils.readFirst(source, filenameRef);
+                        if (zippedContent != null) {
+                            deleteSource = true;
+                            source = new File(activity.getCacheDir(), filenameRef.get());
+                            FileUtils.write(source, zippedContent);
+                        }
                     default: {
                         TarCompressorUtils.Type compressedType = TarCompressorUtils.Type.ZSTD;
                         byte[] manifestData = TarCompressorUtils.read(compressedType, source, "*.json");
@@ -314,6 +330,7 @@ public abstract class GeneralComponents {
                                 loadSpinner(type, spinner, identifier, defaultItem);
                             }
                         }
+                        if (deleteSource) FileUtils.delete(source);
                         break;
                     }
                 }
