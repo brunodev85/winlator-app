@@ -130,6 +130,14 @@
                 android:id="@+id/SRuntime" />
 
             <TextView
+                android:id="@+id/TVRuntimeStatus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:textSize="12sp"
+                android:visibility="gone" />
+
+            <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="Only installed standalone Wine x86_64 runtimes are listed. Runtime is fixed when the container is created because its prefix must match that runtime."
