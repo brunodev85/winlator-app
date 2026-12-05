@@ -120,9 +120,18 @@ public final class ProtonPackageInstaller {
         if (runtimeRoot == null || !runtimeRoot.isDirectory() || FileUtils.isSymlink(runtimeRoot)) return false;
         try {
             validateProfile(new File(runtimeRoot, PROFILE_FILE));
-            validateRuntimePayload(runtimeRoot);
-            validatePrefixPack(new File(runtimeRoot, PREFIX_PACK));
-            return true;
+            File bin = new File(runtimeRoot, "bin");
+            File lib = new File(runtimeRoot, "lib");
+            File wine = new File(bin, "wine");
+            File wine64 = new File(bin, "wine64");
+            File prefixPack = new File(runtimeRoot, PREFIX_PACK);
+            if (!bin.isDirectory() || !lib.isDirectory() ||
+                    !prefixPack.isFile() || prefixPack.length() == 0) return false;
+            boolean validWine = wine.isFile() && wine.canExecute() && ElfHelper.is64BitX86_64(wine);
+            boolean validWine64 = wine64.isFile() && wine64.canExecute() && ElfHelper.is64BitX86_64(wine64);
+            // The nested prefix archive is fully checked during import and before prefix extraction.
+            // Do not decompress a potentially large archive every time RootFS is initialized.
+            return validWine || validWine64;
         }
         catch (IOException | RuntimeException e) {
             return false;
