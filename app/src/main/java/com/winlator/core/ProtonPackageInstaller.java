@@ -191,13 +191,16 @@ public final class ProtonPackageInstaller {
         }
 
         Set<String> names = new HashSet<>();
+        long totalBytes = 0;
+        int entryCount = 0;
         try (InputStream compressed = new XZCompressorInputStream(new FileInputStream(prefixPack));
              TarArchiveInputStream tar = new TarArchiveInputStream(compressed)) {
             TarArchiveEntry entry;
             byte[] buffer = new byte[BUFFER_SIZE];
-            int entryCount = 0;
             while ((entry = tar.getNextTarEntry()) != null) {
-                if (++entryCount > 250000) throw new IOException("Prefix pack contains too many entries");
+                if (++entryCount > MAX_ARCHIVE_ENTRIES) {
+                    throw new IOException("Prefix pack contains too many entries");
+                }
                 validateArchiveName(entry.getName());
                 if (!names.add(entry.getName())) {
                     throw new IOException("Duplicate prefix-pack entry: " + entry.getName());
@@ -211,7 +214,13 @@ public final class ProtonPackageInstaller {
                 if (entry.isSymbolicLink()) {
                     validateRelativeLink(entry.getName(), entry.getLinkName());
                 }
-                int count;\n                while ((count = tar.read(buffer)) != -1) {\n                    totalBytes += count;\n                    if (totalBytes > MAX_UNPACKED_BYTES) {\n                        throw new IOException("Prefix pack expands beyond the safety limit");\n                    }\n                }
+                int count;
+                while ((count = tar.read(buffer)) != -1) {
+                    totalBytes += count;
+                    if (totalBytes > MAX_UNPACKED_BYTES) {
+                        throw new IOException("Prefix pack expands beyond the safety limit");
+                    }
+                }
             }
             if (entryCount == 0) throw new IOException("Prefix pack TAR is empty");
         }
@@ -220,11 +229,16 @@ public final class ProtonPackageInstaller {
     private static void extractXzTarSafely(File archive, File destination) throws IOException {
         List<TarArchiveEntry> symbolicLinks = new ArrayList<>();
         Set<String> names = new HashSet<>();
+        long totalBytes = 0;
+        int entryCount = 0;
         try (InputStream compressed = new XZCompressorInputStream(new FileInputStream(archive));
              TarArchiveInputStream tar = new TarArchiveInputStream(compressed)) {
             TarArchiveEntry entry;
             byte[] buffer = new byte[BUFFER_SIZE];
             while ((entry = tar.getNextTarEntry()) != null) {
+                if (++entryCount > MAX_ARCHIVE_ENTRIES) {
+                    throw new IOException("WCP contains too many entries");
+                }
                 String name = entry.getName();
                 validateArchiveName(name);
                 File output = resolveEntry(destination, name);
@@ -252,7 +266,13 @@ public final class ProtonPackageInstaller {
                 }
                 try (FileOutputStream out = new FileOutputStream(output)) {
                     int count;
-                    while ((count = tar.read(buffer)) != -1) out.write(buffer, 0, count);
+                    while ((count = tar.read(buffer)) != -1) {
+                        totalBytes += count;
+                        if (totalBytes > MAX_UNPACKED_BYTES) {
+                            throw new IOException("WCP expands beyond the safety limit");
+                        }
+                        out.write(buffer, 0, count);
+                    }
                     out.getFD().sync();
                 }
                 int mode = entry.getMode() & 0777;
@@ -260,8 +280,7 @@ public final class ProtonPackageInstaller {
             }
         }
 
-        // Links are materialized only after regular files, preventing an archive
-        // symlink from becoming a parent path during extraction.
+        // Create links only after regular files so archive links cannot redirect extraction.
         for (TarArchiveEntry link : symbolicLinks) {
             File output = resolveEntry(destination, link.getName());
             validateRelativeLink(link.getName(), link.getLinkName());
