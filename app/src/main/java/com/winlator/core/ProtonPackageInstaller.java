@@ -202,7 +202,13 @@ public final class ProtonPackageInstaller {
         if (!containerDir.exists() && !containerDir.mkdirs()) {
             throw new IOException("Unable to create container directory");
         }
-        if (!containerDir.isDirectory()) throw new IOException("Container path is not a directory");
+        if (!containerDir.isDirectory() || FileUtils.isSymlink(containerDir)) {
+            throw new IOException("Container path must be a real directory");
+        }
+        File[] existingEntries = containerDir.listFiles();
+        if (existingEntries == null || existingEntries.length != 0) {
+            throw new IOException("Proton prefix can only be installed into an empty container directory");
+        }
 
         extractXzTarSafely(prefixPack, containerDir);
         File windowsDir = new File(containerDir, ".wine/drive_c/windows");
