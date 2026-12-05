@@ -30,7 +30,7 @@ public final class ProtonPackageInstaller {
     private static final String PROFILE_FILE = "profile.json";
     private static final String PREFIX_PACK = "prefixPack.txz";
     private static final long MAX_PROFILE_SIZE = 1024 * 1024;
-    private static final int BUFFER_SIZE = 32768;
+    private static final int BUFFER_SIZE = 32768;\n    private static final int MAX_ARCHIVE_ENTRIES = 250000;\n    private static final long MAX_UNPACKED_BYTES = 2L * 1024 * 1024 * 1024;
 
     private ProtonPackageInstaller() {}
 
@@ -211,7 +211,7 @@ public final class ProtonPackageInstaller {
                 if (entry.isSymbolicLink()) {
                     validateRelativeLink(entry.getName(), entry.getLinkName());
                 }
-                while (tar.read(buffer) != -1) { /* consume entry to validate stream */ }
+                int count;\n                while ((count = tar.read(buffer)) != -1) {\n                    totalBytes += count;\n                    if (totalBytes > MAX_UNPACKED_BYTES) {\n                        throw new IOException("Prefix pack expands beyond the safety limit");\n                    }\n                }
             }
             if (entryCount == 0) throw new IOException("Prefix pack TAR is empty");
         }
