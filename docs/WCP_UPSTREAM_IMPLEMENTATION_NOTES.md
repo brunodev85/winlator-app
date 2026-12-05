@@ -33,6 +33,12 @@ Samsung Galaxy Z Fold8 Ultra using Winlator skyNET 2.0.0 and Box64 0.4.4.
 They explicitly say other devices, games, audio, graphics, and 32-bit games
 were not comprehensively tested.
 
+## Additional launch-path inspection
+
+The upstream `WineInfo` model resolves installed runtime identifiers to `opt/<identifier>` and distinguishes `x86_64` from `arm64ec`. Its `GuestProgramLauncherComponent` builds the runtime `PATH` from `ImageFs.getWinePath()/bin`, adds Proton-related environment defaults, and launches non-ARM64EC guests through Box64. The upstream `ImageFsInstaller.installWineArchive` extracts into `opt/<identifier>` using Zstandard first and XZ as fallback.
+
+The inspected launcher source does not, by itself, document a complete WCP `profile.json` schema or prove how the selected CachyOS package's `prefixPack.txz` is consumed. A safe port still needs the exact package contents and the full call chain that selects the Wine/Proton profile and initializes the prefix. This gap is why the WCP importer remains disabled.
+
 ## Implications for this repository
 
 1. Keep the current standalone Wine `.tzst` path unchanged.
