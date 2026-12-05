@@ -8,6 +8,7 @@ import com.winlator.core.FileUtils;
 import com.winlator.core.ElfHelper;
 import com.winlator.core.RuntimeDescriptor;
 import com.winlator.core.RuntimeManager;
+import com.winlator.core.ProtonPackageInstaller;
 
 import org.json.JSONObject;
 
@@ -23,6 +24,7 @@ public class RootFS {
     public static final String WINEPREFIX = "/home/"+USER+"/.wine";
     private final File rootDir;
     private String winePath = "/opt/wine";
+    private boolean protonRuntime;
 
     private RootFS(File rootDir) {
         this.rootDir = rootDir;
@@ -52,9 +54,20 @@ public class RootFS {
 
             JSONObject config = new JSONObject(FileUtils.readString(containerConfig));
             String runtimeId = config.optString("runtimeId", "builtin-wine");
-            if ("builtin-wine".equals(runtimeId)) return;
+            String runtimeType = config.optString("runtimeType",
+                    "builtin-wine".equals(runtimeId) ? "builtin" : "wine");
+            if ("builtin".equals(runtimeType) || "builtin-wine".equals(runtimeId)) return;
 
             File runtimeDirectory = new File(getInstalledWineDir(), "runtimes");
+            if ("proton".equals(runtimeType)) {
+                File installedProton = new File(new File(runtimeDirectory, "opt"), runtimeId);
+                if (ProtonPackageInstaller.isValidInstalledRuntime(installedProton)) {
+                    setWinePath(installedProton.getPath());
+                    protonRuntime = true;
+                }
+                return;
+            }
+            if (!"wine".equals(runtimeType)) return;
             RuntimeDescriptor descriptor = new RuntimeManager(runtimeDirectory).getRuntime(runtimeId);
             if (descriptor.isBuiltIn() || descriptor.getType() != RuntimeDescriptor.Type.WINE) return;
 
@@ -102,6 +115,10 @@ public class RootFS {
 
     public String getWinePath() {
         return winePath;
+    }
+
+    public boolean isProtonRuntime() {
+        return protonRuntime;
     }
 
     public void setWinePath(String winePath) {
