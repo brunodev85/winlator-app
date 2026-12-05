@@ -51,10 +51,9 @@ public final class RuntimePackageInstaller {
             extractSafely(packageFile, staging);
             File runtimeRoot = findRuntimeRoot(staging);
             File wine = new File(runtimeRoot, "bin/wine");
-            File wine64 = new File(runtimeRoot, "bin/wine64");
-            File executable = wine64.isFile() ? wine64 : wine;
+            File executable = ElfHelper.findX86_64WineExecutable(runtimeRoot);
             File prefixTemplate = new File(runtimeRoot, "container-pattern.tzst");
-            if (!wine.isFile() || !executable.isFile() || !ElfHelper.is64BitX86_64(executable)) {
+            if (!wine.isFile() || executable == null || !executable.isFile()) {
                 throw new IOException("Package must contain bin/wine and a 64-bit Wine executable");
             }
             // Launcher commands resolve "wine" through PATH. Some archives

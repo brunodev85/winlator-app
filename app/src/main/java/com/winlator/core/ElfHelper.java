@@ -60,6 +60,15 @@ public abstract class ElfHelper {
         return getEIClass(binFile) == ELF_CLASS_64;
     }
 
+    /** Selects a valid x86_64 Wine entry point, preferring wine64 when usable. */
+    public static File findX86_64WineExecutable(File runtimeRoot) {
+        if (runtimeRoot == null) return null;
+        File wine64 = new File(runtimeRoot, "bin/wine64");
+        if (is64BitX86_64(wine64)) return wine64;
+        File wine = new File(runtimeRoot, "bin/wine");
+        return is64BitX86_64(wine) ? wine : null;
+    }
+
     /** True only for a valid ELF64 executable whose e_machine is EM_X86_64. */
     public static boolean is64BitX86_64(File binFile) {
         byte[] header = readHeader(binFile);
