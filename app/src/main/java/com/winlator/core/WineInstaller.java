@@ -135,8 +135,8 @@ public abstract class WineInstaller {
             return;
         }
 
-        final boolean is64Bit = (wineBin64.isFile() && ElfHelper.is64Bit(wineBin64)) || ElfHelper.is64Bit(wineBin);
-        if (!is64Bit) {
+        final boolean is64BitX86_64 = (wineBin64.isFile() && ElfHelper.is64BitX86_64(wineBin64)) || ElfHelper.is64BitX86_64(wineBin);
+        if (!is64BitX86_64) {
             callback.call(null);
             return;
         }
