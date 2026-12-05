@@ -174,19 +174,7 @@ public class ContainerDetailFragment extends Fragment {
                     AppUtils.showToast(context, importError);
                     return;
                 }
-                AppUtils.showToast(context, "Wine runtime installed");
-                ArrayList<RuntimeDescriptor> refreshed = manager.getRuntimeManager().getLaunchableRuntimes();
-                runtimeDescriptors.clear();
-                runtimeDescriptors.addAll(refreshed);
-                runtimeNames.clear();
-                for (RuntimeDescriptor descriptor : runtimeDescriptors) runtimeNames.add(descriptor.getDisplayName());
-                runtimeAdapter.notifyDataSetChanged();
-                for (int i = 0; i < runtimeDescriptors.size(); i++) {
-                    if (runtimeId.equals(runtimeDescriptors.get(i).getId())) {
-                        sRuntime.setSelection(i);
-                        break;
-                    }
-                }
+                AppUtils.showToast(context, "Wine runtime installed. Reopen this screen to select it.");
             });
         });
     }
