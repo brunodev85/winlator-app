@@ -68,6 +68,31 @@ public class RuntimeManagerTest {
         }
     }
 
+    @Test
+    public void installedRuntimeRemainsLaunchableAfterArchiveIsRemoved() throws Exception {
+        File directory = Files.createTempDirectory("runtime-archive-removed").toFile();
+        try {
+            byte[] archive = "archive".getBytes(StandardCharsets.UTF_8);
+            File packageFile = new File(directory, "wine11.tzst");
+            Files.write(packageFile.toPath(), archive);
+            File installed = new File(directory, "wine11/bin");
+            assertTrue(installed.mkdirs());
+            writeElfHeader(new File(installed, "wine"), 2, 1, 62);
+            Files.write(new File(directory, "wine11/container-pattern.tzst").toPath(), new byte[] {1});
+            writeMetadata(directory, "wine11", "Wine 11", "WINE",
+                    packageFile.getName(), sha256(archive));
+
+            assertTrue(packageFile.delete());
+            RuntimeManager manager = new RuntimeManager(directory);
+            assertEquals("wine11", manager.getRuntime("wine11").getId());
+            assertEquals(2, manager.getLaunchableRuntimes().size());
+            assertEquals(1, manager.getAvailableRuntimes().size());
+        }
+        finally {
+            delete(directory);
+        }
+    }
+
     @Test(expected = IllegalArgumentException.class)
     public void rejectsNonX64Architecture() {
         new RuntimeDescriptor("test", "Test", RuntimeDescriptor.Type.WINE,

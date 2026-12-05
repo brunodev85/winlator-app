@@ -35,7 +35,7 @@ public final class RuntimeManager {
         seenIds.add("builtin-wine");
 
         for (File metadataFile : metadataFiles) {
-            RuntimeDescriptor descriptor = readDescriptor(metadataFile, true);
+            RuntimeDescriptor descriptor = readDescriptor(metadataFile, true, true);
             if (descriptor == null || seenIds.contains(descriptor.getId())) continue;
             runtimes.add(descriptor);
             seenIds.add(descriptor.getId());
@@ -57,17 +57,15 @@ public final class RuntimeManager {
         Set<String> seenIds = new HashSet<>();
         seenIds.add("builtin-wine");
         for (File metadataFile : metadataFiles) {
-            RuntimeDescriptor descriptor = readDescriptor(metadataFile, false);
+            RuntimeDescriptor descriptor = readDescriptor(metadataFile, false, false);
             if (descriptor == null || seenIds.contains(descriptor.getId()) ||
                     descriptor.getType() != RuntimeDescriptor.Type.WINE) continue;
-            File packageFile = descriptor.resolvePackage(runtimeDirectory);
             File installed = new File(runtimeDirectory, descriptor.getId());
             File wine = new File(installed, "bin/wine");
             File wine64 = new File(installed, "bin/wine64");
             File executable = wine64.isFile() ? wine64 : wine;
             File prefixTemplate = new File(installed, "container-pattern.tzst");
-            if (packageFile != null && packageFile.isFile() &&
-                    executable.isFile() && ElfHelper.is64BitX86_64(executable) &&
+            if (executable.isFile() && ElfHelper.is64BitX86_64(executable) &&
                     prefixTemplate.isFile() && prefixTemplate.length() > 0) {
                 result.add(descriptor);
                 seenIds.add(descriptor.getId());
@@ -105,7 +103,7 @@ public final class RuntimeManager {
         return descriptor;
     }
 
-    private RuntimeDescriptor readDescriptor(File metadataFile, boolean verifyChecksum) {
+    private RuntimeDescriptor readDescriptor(File metadataFile, boolean verifyChecksum, boolean requirePackage) {
         Properties properties = new Properties();
         try (FileInputStream input = new FileInputStream(metadataFile)) {
             properties.load(input);
@@ -119,8 +117,8 @@ public final class RuntimeManager {
             RuntimeDescriptor descriptor = new RuntimeDescriptor(id, displayName, type,
                     architecture, packageName, checksum, false);
             File packageFile = descriptor.resolvePackage(runtimeDirectory);
-            if (packageFile == null || !packageFile.isFile() ||
-                    (verifyChecksum && !checksumMatches(packageFile, checksum))) {
+            if (requirePackage && (packageFile == null || !packageFile.isFile() ||
+                    (verifyChecksum && !checksumMatches(packageFile, checksum)))) {
                 return null;
             }
             return descriptor;
