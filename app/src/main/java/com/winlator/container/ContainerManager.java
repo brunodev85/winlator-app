@@ -8,6 +8,7 @@ import com.winlator.core.Callback;
 import com.winlator.core.FileUtils;
 import com.winlator.core.TarCompressorUtils;
 import com.winlator.core.WineInfo;
+import com.winlator.core.RuntimeManager;
 import com.winlator.xenvironment.RootFS;
 
 import org.json.JSONArray;
@@ -38,6 +39,12 @@ public class ContainerManager {
 
     public ArrayList<Container> getContainers() {
         return containers;
+    }
+
+    /** Runtime packages are kept outside the APK in the installed Wine data directory. */
+    public RuntimeManager getRuntimeManager() {
+        File runtimeDirectory = new File(RootFS.find(context).getInstalledWineDir(), "runtimes");
+        return new RuntimeManager(runtimeDirectory);
     }
 
     private void loadContainers() {
@@ -154,6 +161,7 @@ public class ContainerManager {
         dstContainer.setStartupSelection(srcContainer.getStartupSelection());
         dstContainer.setBox64Preset(srcContainer.getBox64Preset());
         dstContainer.setDesktopTheme(srcContainer.getDesktopTheme());
+        dstContainer.setRuntimeId(srcContainer.getRuntimeId());
         dstContainer.saveData();
 
         maxContainerId++;
