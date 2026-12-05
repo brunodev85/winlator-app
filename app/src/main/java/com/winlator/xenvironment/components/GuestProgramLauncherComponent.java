@@ -97,7 +97,11 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
         envVars.put("DISPLAY", ":0");
         envVars.put("PATH", rootDir+rootFS.getWinePath()+"/bin:"+rootDir+"/usr/local/bin:"+rootDir+"/usr/bin");
         envVars.put("LD_LIBRARY_PATH", rootFS.getLibDir().getPath());
-        envVars.put("BOX64_LD_LIBRARY_PATH", rootDir+"/lib/x86_64-linux-gnu");
+        StringBuilder box64LibraryPath = new StringBuilder(rootDir+"/lib/x86_64-linux-gnu");
+        File runtimeDir = new File(rootDir, rootFS.getWinePath());
+        appendExistingLibraryPath(box64LibraryPath, new File(runtimeDir, "lib"));
+        appendExistingLibraryPath(box64LibraryPath, new File(runtimeDir, "lib64"));
+        envVars.put("BOX64_LD_LIBRARY_PATH", box64LibraryPath.toString());
         envVars.put("ANDROID_SYSVSHM_SERVER", rootDir+UnixSocketConfig.SYSVSHM_SERVER_PATH);
 
         if (this.envVars != null) envVars.putAll(this.envVars);
@@ -113,6 +117,10 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
             }
             if (terminationCallback != null) terminationCallback.call(status);
         });
+    }
+
+    private static void appendExistingLibraryPath(StringBuilder paths, File directory) {
+        if (directory.isDirectory()) paths.append(File.pathSeparator).append(directory.getAbsolutePath());
     }
 
     private void extractBox64File() {
