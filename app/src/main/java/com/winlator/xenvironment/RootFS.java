@@ -25,6 +25,7 @@ public class RootFS {
     private final File rootDir;
     private String winePath = "/opt/wine";
     private boolean protonRuntime;
+    private boolean runtimeAvailable = true;
 
     private RootFS(File rootDir) {
         this.rootDir = rootDir;
@@ -64,6 +65,9 @@ public class RootFS {
                 if (ProtonPackageInstaller.isValidInstalledRuntime(installedProton)) {
                     setWinePath(installedProton.getPath());
                     protonRuntime = true;
+                }
+                else {
+                    runtimeAvailable = false;
                 }
                 return;
             }
@@ -119,6 +123,11 @@ public class RootFS {
 
     public boolean isProtonRuntime() {
         return protonRuntime;
+    }
+
+    /** Prevents silently launching a Proton container with built-in Wine when its runtime is missing. */
+    public boolean isRuntimeAvailable() {
+        return runtimeAvailable;
     }
 
     public void setWinePath(String winePath) {
