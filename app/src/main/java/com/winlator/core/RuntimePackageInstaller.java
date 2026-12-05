@@ -51,6 +51,7 @@ public final class RuntimePackageInstaller {
             extractSafely(packageFile, staging);
             File runtimeRoot = findRuntimeRoot(staging);
             File wine = new File(runtimeRoot, "bin/wine");
+            File wine64 = new File(runtimeRoot, "bin/wine64");
             File executable = ElfHelper.findX86_64WineExecutable(runtimeRoot);
             File prefixTemplate = new File(runtimeRoot, "container-pattern.tzst");
             if (!wine.isFile() || executable == null || !executable.isFile()) {
