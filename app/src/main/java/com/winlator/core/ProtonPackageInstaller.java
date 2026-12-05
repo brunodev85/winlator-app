@@ -182,8 +182,11 @@ public final class ProtonPackageInstaller {
         if (wine.isFile()) makeExecutable(wine, "bin/wine");
         if (wine64.isFile()) makeExecutable(wine64, "bin/wine64");
 
-        if (!containsX86_64Elf(bin)) {
-            throw new IOException("WCP bin/ does not contain a valid x86_64 ELF executable");
+        // Validate the actual Wine entrypoints, not an unrelated helper ELF elsewhere in bin/.
+        boolean validWine = wine.isFile() && ElfHelper.is64BitX86_64(wine);
+        boolean validWine64 = wine64.isFile() && ElfHelper.is64BitX86_64(wine64);
+        if (!validWine && !validWine64) {
+            throw new IOException("WCP must contain an x86_64 ELF bin/wine or bin/wine64 entrypoint");
         }
     }
 
