@@ -45,6 +45,17 @@ public final class RuntimeManager {
         return runtimes;
     }
 
+    /** Returns a matching installed runtime, or built-in Wine for missing/invalid ids. */
+    public RuntimeDescriptor getRuntime(String runtimeId) {
+        if (runtimeId == null || runtimeId.trim().isEmpty() || "builtin-wine".equals(runtimeId)) {
+            return RuntimeDescriptor.builtInWine();
+        }
+        for (RuntimeDescriptor descriptor : getAvailableRuntimes()) {
+            if (runtimeId.equals(descriptor.getId())) return descriptor;
+        }
+        return RuntimeDescriptor.builtInWine();
+    }
+
     private RuntimeDescriptor readDescriptor(File metadataFile) {
         Properties properties = new Properties();
         try (FileInputStream input = new FileInputStream(metadataFile)) {
