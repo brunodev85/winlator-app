@@ -45,6 +45,24 @@ public final class RuntimeManager {
         return runtimes;
     }
 
+    /**
+     * Returns only runtimes that are installed and have a valid 64-bit Wine
+     * executable. Proton variants remain hidden until a dedicated adapter exists.
+     */
+    public ArrayList<RuntimeDescriptor> getLaunchableRuntimes() {
+        ArrayList<RuntimeDescriptor> result = new ArrayList<>();
+        result.add(RuntimeDescriptor.builtInWine());
+        for (RuntimeDescriptor descriptor : getAvailableRuntimes()) {
+            if (descriptor.isBuiltIn() || descriptor.getType() != RuntimeDescriptor.Type.WINE) continue;
+            File installed = new File(runtimeDirectory, descriptor.getId());
+            File wine = new File(installed, "bin/wine");
+            File wine64 = new File(installed, "bin/wine64");
+            File executable = wine64.isFile() ? wine64 : wine;
+            if (executable.isFile() && ElfHelper.is64Bit(executable)) result.add(descriptor);
+        }
+        return result;
+    }
+
     /** Returns a matching installed runtime, or built-in Wine for missing/invalid ids. */
     public RuntimeDescriptor getRuntime(String runtimeId) {
         if (runtimeId == null || runtimeId.trim().isEmpty() || "builtin-wine".equals(runtimeId)) {
