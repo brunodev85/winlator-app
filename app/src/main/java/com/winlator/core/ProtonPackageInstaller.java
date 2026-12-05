@@ -311,7 +311,7 @@ public final class ProtonPackageInstaller {
         return output;
     }
 
-    private static void validateArchiveName(String name) throws IOException {
+    static void validateArchiveName(String name) throws IOException {
         if (name == null || name.isEmpty() || name.startsWith("/") ||
                 name.indexOf((char) 0) >= 0 || name.matches("^[A-Za-z]:.*")) {
             throw new IOException("Invalid WCP archive path");
@@ -323,7 +323,7 @@ public final class ProtonPackageInstaller {
         }
     }
 
-    private static void validateRelativeLink(String name, String target) throws IOException {
+    static void validateRelativeLink(String name, String target) throws IOException {
         if (target == null || target.isEmpty() || target.startsWith("/") ||
                 target.matches("^[A-Za-z]:.*") || target.indexOf((char) 0) >= 0) {
             throw new IOException("Invalid WCP symbolic link");
