@@ -35,7 +35,7 @@ public final class RuntimeManager {
         seenIds.add("builtin-wine");
 
         for (File metadataFile : metadataFiles) {
-            RuntimeDescriptor descriptor = readDescriptor(metadataFile);
+            RuntimeDescriptor descriptor = readDescriptor(metadataFile, true);
             if (descriptor == null || seenIds.contains(descriptor.getId())) continue;
             runtimes.add(descriptor);
             seenIds.add(descriptor.getId());
@@ -52,14 +52,26 @@ public final class RuntimeManager {
     public ArrayList<RuntimeDescriptor> getLaunchableRuntimes() {
         ArrayList<RuntimeDescriptor> result = new ArrayList<>();
         result.add(RuntimeDescriptor.builtInWine());
-        for (RuntimeDescriptor descriptor : getAvailableRuntimes()) {
-            if (descriptor.isBuiltIn() || descriptor.getType() != RuntimeDescriptor.Type.WINE) continue;
+        File[] metadataFiles = runtimeDirectory.listFiles((dir, name) -> name.endsWith(".runtime.properties"));
+        if (metadataFiles == null) return result;
+        Set<String> seenIds = new HashSet<>();
+        seenIds.add("builtin-wine");
+        for (File metadataFile : metadataFiles) {
+            RuntimeDescriptor descriptor = readDescriptor(metadataFile, false);
+            if (descriptor == null || seenIds.contains(descriptor.getId()) ||
+                    descriptor.getType() != RuntimeDescriptor.Type.WINE) continue;
+            File packageFile = descriptor.resolvePackage(runtimeDirectory);
             File installed = new File(runtimeDirectory, descriptor.getId());
             File wine = new File(installed, "bin/wine");
             File wine64 = new File(installed, "bin/wine64");
             File executable = wine64.isFile() ? wine64 : wine;
-            if (executable.isFile() && ElfHelper.is64Bit(executable)) result.add(descriptor);
+            if (packageFile != null && packageFile.isFile() &&
+                    executable.isFile() && ElfHelper.is64Bit(executable)) {
+                result.add(descriptor);
+                seenIds.add(descriptor.getId());
+            }
         }
+        Collections.sort(result.subList(1, result.size()), Comparator.comparing(RuntimeDescriptor::getDisplayName));
         return result;
     }
 
@@ -74,7 +86,7 @@ public final class RuntimeManager {
         return RuntimeDescriptor.builtInWine();
     }
 
-    private RuntimeDescriptor readDescriptor(File metadataFile) {
+    private RuntimeDescriptor readDescriptor(File metadataFile, boolean verifyChecksum) {
         Properties properties = new Properties();
         try (FileInputStream input = new FileInputStream(metadataFile)) {
             properties.load(input);
@@ -88,7 +100,8 @@ public final class RuntimeManager {
             RuntimeDescriptor descriptor = new RuntimeDescriptor(id, displayName, type,
                     architecture, packageName, checksum, false);
             File packageFile = descriptor.resolvePackage(runtimeDirectory);
-            if (packageFile == null || !packageFile.isFile() || !checksumMatches(packageFile, checksum)) {
+            if (packageFile == null || !packageFile.isFile() ||
+                    (verifyChecksum && !checksumMatches(packageFile, checksum))) {
                 return null;
             }
             return descriptor;
