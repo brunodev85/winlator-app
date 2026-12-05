@@ -98,7 +98,7 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
         envVars.put("PATH", rootDir+rootFS.getWinePath()+"/bin:"+rootDir+"/usr/local/bin:"+rootDir+"/usr/bin");
         envVars.put("LD_LIBRARY_PATH", rootFS.getLibDir().getPath());
         StringBuilder box64LibraryPath = new StringBuilder(rootDir+"/lib/x86_64-linux-gnu");
-        File runtimeDir = new File(rootDir, rootFS.getWinePath());
+        File runtimeDir = new File(rootDir.getPath()+rootFS.getWinePath());
         appendExistingLibraryPath(box64LibraryPath, new File(runtimeDir, "lib"));
         appendExistingLibraryPath(box64LibraryPath, new File(runtimeDir, "lib64"));
         envVars.put("BOX64_LD_LIBRARY_PATH", box64LibraryPath.toString());
