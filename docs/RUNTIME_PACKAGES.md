@@ -1,6 +1,6 @@
 # External runtime package format
 
-Winlator's built-in Wine remains the fallback runtime. Optional x86_64 runtimes are discovered from a dedicated runtime directory and are never bundled into the APK.
+Winlator's built-in Wine remains the default and fallback runtime. Optional x86_64 runtime archives are stored outside the APK.
 
 ## Directory layout
 
@@ -23,14 +23,16 @@ package=wine-11-x86_64.tzst
 sha256=<64-character SHA-256 digest>
 ```
 
-Supported descriptor types are `WINE`, `PROTON`, and `GE_PROTON`. The catalog currently accepts only `x86_64` packages. Package filenames must be simple `.tzst` filenames in the runtime directory, and the SHA-256 digest must match before a package is listed.
+Supported descriptor types are `WINE`, `PROTON`, and `GE_PROTON`. The catalog accepts only `x86_64` packages. Package filenames must be simple `.tzst` filenames in the runtime directory, and the SHA-256 digest must match before a package is listed.
 
-## Compatibility status
+## Installer status
 
-This commit adds the descriptor model and package catalog only. It does not yet install or launch these packages, add a runtime picker, or claim Proton/GE-Proton compatibility. Those require runtime-specific extraction, prefix setup, launch integration, and device testing. Existing containers continue using their existing Wine version setting.
+`RuntimePackageInstaller` now provides a separate installation path for standalone `WINE` packages. It rechecks SHA-256 before extraction, stages the package, rejects path traversal, absolute paths, hard links and special tar entries, defers symbolic-link creation until regular files are extracted, validates that the package contains a 64-bit Wine executable, and only then activates the installed directory.
+
+The installer deliberately rejects `PROTON` and `GE_PROTON` descriptors. Those distributions need a dedicated compatibility/launch adapter and must not be treated as drop-in Wine directories. The expected archive layout is either `bin/wine` or `bin/wine64` at the archive root, or inside one top-level directory.
 
 ## Container selection persistence
 
-Containers now persist an optional `runtimeId` field. Existing container files without this field are interpreted as `builtin-wine`, so their existing `wineVersion` behavior is unchanged. Duplicating a container copies its runtime selection. If a saved external runtime id is not present or fails validation, the catalog resolver safely returns built-in Wine.
+Containers persist an optional `runtimeId` field. Existing container files without this field are interpreted as `builtin-wine`, so their existing `wineVersion` behavior is unchanged. Duplicating a container copies its runtime selection. If a saved external runtime id is not present or fails validation, the catalog resolver safely returns built-in Wine.
 
-This is persistence and catalog resolution only. It does not yet route Wine process launch, prefix creation, or container-pattern extraction through an external runtime. Do not select or advertise external packages as launch-ready until those adapters and installer paths are implemented and tested.
+**Important:** The installer and catalog are not yet connected to container prefix creation, container-pattern extraction, the runtime picker, or the Wine process launch path. Do not advertise external packages as usable in-game runtimes until that integration is implemented and validated. No Wine 11 payload or checksum is bundled by this change.
