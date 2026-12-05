@@ -132,7 +132,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Only installed standalone Wine x86_64 runtimes are listed. Changing runtime may require a compatible Wine prefix."
+                android:text="Only installed standalone Wine x86_64 runtimes are listed. Runtime is fixed when the container is created because its prefix must match that runtime."
                 android:textSize="12sp" />
 
             <TextView
