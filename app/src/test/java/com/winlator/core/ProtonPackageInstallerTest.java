@@ -79,6 +79,27 @@ public class ProtonPackageInstallerTest {
     }
 
     @Test(expected = java.io.IOException.class)
+    public void rejectsNonEmptyPrefixDestination() throws Exception {
+        File root = Files.createTempDirectory("proton-prefix-nonempty").toFile();
+        try {
+            File runtime = new File(root, "runtime");
+            File container = new File(root, "container");
+            File x64 = new File(runtime, "lib/wine/x86_64-windows");
+            File x86 = new File(runtime, "lib/wine/i386-windows");
+            assertTrue(x64.mkdirs());
+            assertTrue(x86.mkdirs());
+            assertTrue(container.mkdirs());
+            Files.write(new File(container, "keep.txt").toPath(), new byte[] {1});
+            writePrefixPack(new File(runtime, "prefixPack.txz"));
+
+            ProtonPackageInstaller.installContainerPrefix(runtime, container);
+        }
+        finally {
+            delete(root);
+        }
+    }
+
+    @Test(expected = java.io.IOException.class)
     public void rejectsMissingPrefixPack() throws Exception {
         File root = Files.createTempDirectory("proton-prefix-missing").toFile();
         try {
