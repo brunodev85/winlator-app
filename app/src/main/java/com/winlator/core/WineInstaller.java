@@ -135,15 +135,18 @@ public abstract class WineInstaller {
             return;
         }
 
-        final boolean is64BitX86_64 = (wineBin64.isFile() && ElfHelper.is64BitX86_64(wineBin64)) || ElfHelper.is64BitX86_64(wineBin);
-        if (!is64BitX86_64) {
+        File wineExecutable = wineBin64.isFile() && ElfHelper.is64BitX86_64(wineBin64) ? wineBin64 : wineBin;
+        if (!wineExecutable.isFile() || !wineExecutable.canExecute() ||
+                !ElfHelper.is64BitX86_64(wineExecutable)) {
             callback.call(null);
             return;
         }
 
         RootFS rootFS = RootFS.find(context);
         File rootDir = rootFS.getRootDir();
-        String wineBinPath = wineBin64.isFile() ? wineBin64.getPath() : wineBin.getPath();
+        // Resolve runtime libraries from the Wine package currently being inspected.
+        rootFS.setWinePath(wineDir.getPath());
+        String wineBinPath = wineExecutable.getPath();
         final String winePath = wineDir.getPath();
 
         final AtomicReference<WineInfo> wineInfoRef = new AtomicReference<>();
