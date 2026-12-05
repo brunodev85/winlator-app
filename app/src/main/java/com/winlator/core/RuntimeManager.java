@@ -1,0 +1,95 @@
+package com.winlator.core;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.Properties;
+import java.util.Set;
+
+/**
+ * Discovers validated runtime packages from a dedicated directory.
+ *
+ * Each package is described by a sibling file named <id>.runtime.properties.
+ * Invalid metadata, missing packages, and checksum mismatches are ignored.
+ */
+public final class RuntimeManager {
+    private final File runtimeDirectory;
+
+    public RuntimeManager(File runtimeDirectory) {
+        if (runtimeDirectory == null) throw new IllegalArgumentException("Runtime directory is required");
+        this.runtimeDirectory = runtimeDirectory;
+    }
+
+    public ArrayList<RuntimeDescriptor> getAvailableRuntimes() {
+        ArrayList<RuntimeDescriptor> runtimes = new ArrayList<>();
+        runtimes.add(RuntimeDescriptor.builtInWine());
+
+        File[] metadataFiles = runtimeDirectory.listFiles((dir, name) -> name.endsWith(".runtime.properties"));
+        if (metadataFiles == null) return runtimes;
+
+        Set<String> seenIds = new HashSet<>();
+        seenIds.add("builtin-wine");
+
+        for (File metadataFile : metadataFiles) {
+            RuntimeDescriptor descriptor = readDescriptor(metadataFile);
+            if (descriptor == null || seenIds.contains(descriptor.getId())) continue;
+            runtimes.add(descriptor);
+            seenIds.add(descriptor.getId());
+        }
+
+        Collections.sort(runtimes.subList(1, runtimes.size()), Comparator.comparing(RuntimeDescriptor::getDisplayName));
+        return runtimes;
+    }
+
+    private RuntimeDescriptor readDescriptor(File metadataFile) {
+        Properties properties = new Properties();
+        try (FileInputStream input = new FileInputStream(metadataFile)) {
+            properties.load(input);
+            String id = required(properties, "id");
+            String displayName = required(properties, "name");
+            RuntimeDescriptor.Type type = RuntimeDescriptor.parseType(required(properties, "type"));
+            String architecture = required(properties, "architecture");
+            String packageName = required(properties, "package");
+            String checksum = required(properties, "sha256");
+
+            RuntimeDescriptor descriptor = new RuntimeDescriptor(id, displayName, type,
+                    architecture, packageName, checksum, false);
+            File packageFile = descriptor.resolvePackage(runtimeDirectory);
+            if (packageFile == null || !packageFile.isFile() || !checksumMatches(packageFile, checksum)) {
+                return null;
+            }
+            return descriptor;
+        }
+        catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static String required(Properties properties, String key) {
+        String value = properties.getProperty(key);
+        if (value == null || value.trim().isEmpty()) {
+            throw new IllegalArgumentException("Missing runtime metadata: " + key);
+        }
+        return value.trim();
+    }
+
+    private static boolean checksumMatches(File file, String expected) {
+        try (FileInputStream input = new FileInputStream(file)) {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] buffer = new byte[8192];
+            int count;
+            while ((count = input.read(buffer)) != -1) digest.update(buffer, 0, count);
+
+            StringBuilder actual = new StringBuilder(64);
+            for (byte value : digest.digest()) actual.append(String.format("%02x", value & 0xff));
+            return actual.toString().equalsIgnoreCase(expected);
+        }
+        catch (Exception e) {
+            return false;
+        }
+    }
+}
