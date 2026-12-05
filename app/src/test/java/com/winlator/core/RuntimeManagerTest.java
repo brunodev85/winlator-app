@@ -124,6 +124,53 @@ public class RuntimeManagerTest {
     }
 
     @Test
+    public void prefersValidWine64EntryPoint() throws Exception {
+        File directory = Files.createTempDirectory("elf-entrypoint").toFile();
+        try {
+            File bin = new File(directory, "bin");
+            assertTrue(bin.mkdirs());
+            File wine = new File(bin, "wine");
+            File wine64 = new File(bin, "wine64");
+            writeElfHeader(wine, 2, 1, 62);
+            writeElfHeader(wine64, 2, 1, 62);
+            assertEquals(wine64, ElfHelper.findX86_64WineExecutable(directory));
+        }
+        finally { delete(directory); }
+    }
+
+    @Test
+    public void fallsBackToWineWhenWine64HasWrongArchitecture() throws Exception {
+        File directory = Files.createTempDirectory("elf-entrypoint").toFile();
+        try {
+            File bin = new File(directory, "bin");
+            assertTrue(bin.mkdirs());
+            File wine = new File(bin, "wine");
+            File wine64 = new File(bin, "wine64");
+            writeElfHeader(wine, 2, 1, 62);
+            writeElfHeader(wine64, 2, 1, 183);
+            assertEquals(wine, ElfHelper.findX86_64WineExecutable(directory));
+        }
+        finally { delete(directory); }
+    }
+
+    @Test
+    public void rejectsNonExecutableElfTypesAndInvalidElfVersion() throws Exception {
+        File directory = Files.createTempDirectory("elf-validation").toFile();
+        try {
+            File bin = new File(directory, "bin");
+            assertTrue(bin.mkdirs());
+            File relocatable = new File(bin, "wine-relocatable");
+            File badVersion = new File(bin, "wine-bad-version");
+            writeElfHeader(relocatable, 2, 1, 62, 1, 1);
+            writeElfHeader(badVersion, 2, 1, 62, 2, 2);
+            assertFalse(ElfHelper.is64BitX86_64(relocatable));
+            assertFalse(ElfHelper.is64BitX86_64(badVersion));
+            assertNull(ElfHelper.findX86_64WineExecutable(directory));
+        }
+        finally { delete(directory); }
+    }
+
+    @Test
     public void runtimeManagerRejectsArm64ElfForX86_64Runtime() throws Exception {
         File directory = Files.createTempDirectory("runtime-elf").toFile();
         try {
@@ -200,7 +247,12 @@ public class RuntimeManagerTest {
     }
 
     private static void writeElfHeader(File file, int elfClass, int dataEncoding, int machine) throws Exception {
-        byte[] header = new byte[20];
+        writeElfHeader(file, elfClass, dataEncoding, machine, 2, 1);
+    }
+
+    private static void writeElfHeader(File file, int elfClass, int dataEncoding, int machine,
+                                       int type, int version) throws Exception {
+        byte[] header = new byte[24];
         header[0] = 0x7f;
         header[1] = 'E';
         header[2] = 'L';
@@ -209,12 +261,24 @@ public class RuntimeManagerTest {
         header[5] = (byte)dataEncoding;
         header[6] = 1;
         if (dataEncoding == 1) {
+            header[16] = (byte)(type & 0xff);
+            header[17] = (byte)((type >>> 8) & 0xff);
             header[18] = (byte)(machine & 0xff);
             header[19] = (byte)((machine >>> 8) & 0xff);
+            header[20] = (byte)(version & 0xff);
+            header[21] = (byte)((version >>> 8) & 0xff);
+            header[22] = (byte)((version >>> 16) & 0xff);
+            header[23] = (byte)((version >>> 24) & 0xff);
         }
         else {
+            header[16] = (byte)((type >>> 8) & 0xff);
+            header[17] = (byte)(type & 0xff);
             header[18] = (byte)((machine >>> 8) & 0xff);
             header[19] = (byte)(machine & 0xff);
+            header[20] = (byte)((version >>> 24) & 0xff);
+            header[21] = (byte)((version >>> 16) & 0xff);
+            header[22] = (byte)((version >>> 8) & 0xff);
+            header[23] = (byte)(version & 0xff);
         }
         Files.write(file.toPath(), header);
     }

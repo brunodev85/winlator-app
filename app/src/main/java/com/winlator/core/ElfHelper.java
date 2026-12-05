@@ -6,7 +6,7 @@ import java.io.IOException;
 import java.io.InputStream;
 
 public abstract class ElfHelper {
-    private static final int ELF_HEADER_SIZE = 20;
+    private static final int ELF_HEADER_SIZE = 24;
     private static final int ELF_CLASS_OFFSET = 4;
     private static final int ELF_DATA_OFFSET = 5;
     private static final int ELF_MACHINE_OFFSET = 18;
@@ -29,13 +29,31 @@ public abstract class ElfHelper {
             }
             if ((header[0] & 0xff) != 0x7f || header[1] != 'E' ||
                     header[2] != 'L' || header[3] != 'F') return null;
+            if (header[ELF_CLASS_OFFSET] != ELF_CLASS_32 &&
+                    header[ELF_CLASS_OFFSET] != ELF_CLASS_64) return null;
             if (header[ELF_DATA_OFFSET] != ELF_DATA_LSB &&
                     header[ELF_DATA_OFFSET] != ELF_DATA_MSB) return null;
+            if ((header[6] & 0xff) != 1 || !hasExecutableElfType(header)) return null;
             return header;
         }
         catch (IOException e) {
             return null;
         }
+    }
+
+    private static boolean hasExecutableElfType(byte[] header) {
+        boolean littleEndian = header[ELF_DATA_OFFSET] == ELF_DATA_LSB;
+        int low = header[16] & 0xff;
+        int high = header[17] & 0xff;
+        int type = littleEndian ? low | (high << 8) : (low << 8) | high;
+        if (type != 2 && type != 3) return false;
+
+        long version = 0;
+        for (int i = 0; i < 4; i++) {
+            int index = littleEndian ? 23 - i : 20 + i;
+            version = (version << 8) | (header[index] & 0xff);
+        }
+        return version == 1;
     }
 
     private static int getMachine(byte[] header) {
