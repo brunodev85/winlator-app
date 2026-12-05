@@ -422,7 +422,7 @@ public final class ProtonPackageInstaller {
     static void validateRelativeLink(String name, String target) throws IOException {
         if (target == null || target.isEmpty() || target.startsWith("/") ||
                 target.matches("^[A-Za-z]:.*") || target.indexOf((char) 0) >= 0) {
-            throw new IOException("Invalid WCP symbolic link");
+            throw new IOException("Invalid WCP symbolic link: entry=" + name + ", target=" + target);
         }
         File parent = new File(name).getParentFile();
         File resolved = new File(parent == null ? new File(".") : parent, target);
