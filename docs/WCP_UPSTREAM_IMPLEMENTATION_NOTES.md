@@ -37,7 +37,7 @@ were not comprehensively tested.
 
 The upstream `WineInfo` model resolves installed runtime identifiers to `opt/<identifier>` and distinguishes `x86_64` from `arm64ec`. Its `GuestProgramLauncherComponent` builds the runtime `PATH` from `ImageFs.getWinePath()/bin`, adds Proton-related environment defaults, and launches non-ARM64EC guests through Box64. The upstream `ImageFsInstaller.installWineArchive` extracts into `opt/<identifier>` using Zstandard first and XZ as fallback.
 
-The inspected launcher source does not, by itself, document a complete WCP `profile.json` schema or prove how the selected CachyOS package's `prefixPack.txz` is consumed. A safe port still needs the exact package contents and the full call chain that selects the Wine/Proton profile and initializes the prefix. This gap is why the WCP importer remains disabled.
+The inspected launcher source and container manager together establish the relevant x86_64 launch and prefix call chain. The exact manifest and prefix details are recorded below. The remaining gap is a repository-specific adapter with correct runtime selection, environment construction, failure handling, and tests; this is why WCP is not yet exposed as a launchable runtime.
 
 ## Exact WCP manifest and prefix flow verified from build/source
 
@@ -99,3 +99,18 @@ Infinix Hot 50 4G / MediaTek Mali target. Device validation remains required.
 
 This document complements `WCP_COMPATIBILITY.md`; it does not enable WCP
 import or change application code.
+
+
+## x86_64 Proton launch environment observed upstream
+
+The upstream launcher constructs the following relevant environment for its x86_64 Proton path (paths are resolved against its image filesystem root):
+
+- `PATH` starts with `<runtime>/bin`, followed by the image filesystem's `/usr/bin`.
+- `LD_LIBRARY_PATH` points to the image filesystem's `/usr/lib` and Android `/system/lib64`.
+- `BOX64` remains the execution layer for non-ARM64EC guests; the ARM64EC branch invokes the Wine executable differently and must not be copied into this x86_64 path.
+- `SteamGameId=0`, `PROTON_AUDIO_CONVERT=0`, `PROTON_VIDEO_CONVERT=0`, and `PROTON_DEMUX=0` are set by the inspected launcher.
+- The launcher also sets imagefs-specific variables for XDG directories, fontconfig, Vulkan layers, wrapper paths/cache, ALSA, TLS certificates, display, and Android shared-memory support.
+
+These values are evidence of the upstream launch path, not a drop-in environment for this repository. In particular, this repository has a different rootfs layout and already owns Box64 environment construction. The adapter must translate only the required Proton-specific values, derive runtime paths from the validated WCP profile, preserve this app's existing Box64 and graphics/audio setup, and avoid copying unrelated skyNET-only variables or Mali workarounds without tests. User-provided environment variables must not be allowed to override required runtime paths or the selected executable.
+
+The source inspection also confirms that upstream calls Box64 with the selected guest executable for x86_64, rather than using the ARM64EC direct-launch branch. The exact `wine`/`wine64` entrypoint and any package-specific script behavior still need verification against the downloaded WCP payload before choosing this repository's final command line.
