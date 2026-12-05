@@ -41,6 +41,7 @@ public class Container {
     private String audioDriver = DEFAULT_AUDIO_DRIVER;
     private String drives = DEFAULT_DRIVES;
     private String wineVersion = WineInfo.MAIN_WINE_INFO.identifier();
+    private String runtimeId = "builtin-wine";
     private byte hudMode = (byte)FrameRating.Mode.DISABLED.ordinal();
     private byte startupSelection = STARTUP_SELECTION_ESSENTIAL;
     private String cpuList;
@@ -235,6 +236,18 @@ public class Container {
         this.wineVersion = wineVersion;
     }
 
+    /** Returns the selected runtime id, defaulting legacy containers to built-in Wine. */
+    public String getRuntimeId() {
+        return runtimeId;
+    }
+
+    public void setRuntimeId(String runtimeId) {
+        if (runtimeId == null || !runtimeId.matches("[a-z0-9][a-z0-9._-]{0,63}")) {
+            throw new IllegalArgumentException("Invalid runtime id");
+        }
+        this.runtimeId = runtimeId;
+    }
+
     public File getConfigFile() {
         return new File(rootDir, ".container");
     }
@@ -306,6 +319,7 @@ public class Container {
             data.put("extraData", extraData);
 
             if (!WineInfo.isMainWineVersion(wineVersion)) data.put("wineVersion", wineVersion);
+            if (!"builtin-wine".equals(runtimeId)) data.put("runtimeId", runtimeId);
             FileUtils.writeString(getConfigFile(), data.toString());
         }
         catch (JSONException e) {}
@@ -313,6 +327,7 @@ public class Container {
 
     public void loadData(JSONObject data) throws JSONException {
         wineVersion = WineInfo.MAIN_WINE_INFO.identifier();
+        runtimeId = "builtin-wine";
         dxwrapperConfig = "";
         graphicsDriverConfig = "";
         audioDriverConfig = "";
@@ -375,6 +390,9 @@ public class Container {
                 }
                 case "wineVersion" :
                     setWineVersion(data.getString(key));
+                    break;
+                case "runtimeId" :
+                    setRuntimeId(data.getString(key));
                     break;
                 case "box64Preset" :
                     setBox64Preset(data.getString(key));
