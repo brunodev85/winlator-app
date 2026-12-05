@@ -331,7 +331,10 @@ public final class ProtonPackageInstaller {
                     out.getFD().sync();
                 }
                 int mode = entry.getMode() & 0777;
-                FileUtils.chmod(output, mode == 0 ? 0644 : mode);
+                int safeMode = mode == 0 ? 0644 : mode;
+                output.setReadable((safeMode & 0444) != 0, false);
+                output.setWritable((safeMode & 0222) != 0, false);
+                output.setExecutable((safeMode & 0111) != 0, false);
             }
         }
 
@@ -390,7 +393,7 @@ public final class ProtonPackageInstaller {
     }
 
     private static void makeExecutable(File file, String name) throws IOException {
-        FileUtils.chmod(file, 0755);
+        file.setExecutable(true, false);
         if (!file.canExecute()) throw new IOException("Unable to set executable permission on " + name);
     }
 
