@@ -61,7 +61,8 @@ public class RootFS {
             File installedRuntime = new File(runtimeDirectory, descriptor.getId());
             File wine = new File(installedRuntime, "bin/wine");
             File wine64 = new File(installedRuntime, "bin/wine64");
-            File executable = wine64.isFile() ? wine64 : wine;
+            // Prefer wine64 only when it is itself a valid x86_64 ELF executable.
+            File executable = wine64.isFile() && ElfHelper.is64BitX86_64(wine64) ? wine64 : wine;
             File prefixTemplate = new File(installedRuntime, "container-pattern.tzst");
             if (executable.isFile() && executable.canExecute() && ElfHelper.is64BitX86_64(executable) &&
                     prefixTemplate.isFile() && prefixTemplate.length() > 0) {
