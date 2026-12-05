@@ -115,6 +115,20 @@ public final class ProtonPackageInstaller {
         }
     }
 
+    /** Returns true only for a fully validated installed x86_64 Proton runtime. */
+    public static boolean isValidInstalledRuntime(File runtimeRoot) {
+        if (runtimeRoot == null || !runtimeRoot.isDirectory() || FileUtils.isSymlink(runtimeRoot)) return false;
+        try {
+            validateProfile(new File(runtimeRoot, PROFILE_FILE));
+            validateRuntimePayload(runtimeRoot);
+            validatePrefixPack(new File(runtimeRoot, PREFIX_PACK));
+            return true;
+        }
+        catch (IOException | RuntimeException e) {
+            return false;
+        }
+    }
+
     private static void validateProfile(File profileFile) throws IOException {
         if (!profileFile.isFile() || profileFile.length() <= 0 ||
                 profileFile.length() > MAX_PROFILE_SIZE) {
