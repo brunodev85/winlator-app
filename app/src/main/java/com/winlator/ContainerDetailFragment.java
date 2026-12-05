@@ -4,11 +4,13 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.DocumentsContract;
+import android.provider.OpenableColumns;
 import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.SubMenu;
@@ -54,6 +56,9 @@ import com.winlator.core.WineInstaller;
 import com.winlator.core.WineRegistryEditor;
 import com.winlator.core.WineThemeManager;
 import com.winlator.core.WineUtils;
+import com.winlator.core.RuntimeDescriptor;
+import com.winlator.core.RuntimePackageInstaller;
+import com.winlator.core.ProtonPackageInstaller;
 import com.winlator.widget.CPUListView;
 import com.winlator.widget.ColorPickerView;
 import com.winlator.widget.EnvVarsView;
@@ -62,16 +67,24 @@ import com.winlator.widget.ImagePickerView;
 import com.winlator.widget.SeekBar;
 import com.winlator.win32.MSLogFont;
 import com.winlator.win32.WinVersions;
+import com.winlator.xenvironment.RootFS;
 
 import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.Executors;
 
 public class ContainerDetailFragment extends Fragment {
+    private static final String PROTON_RUNTIME_ID = "exp-cachyos-11.0-20261005-x86_64";
+    private static final String PROTON_RUNTIME_SHA256 = "36de3c0418ac93267ff1df1cdca911b2c725bd8ad6af5b0c664659c2387296f7";
     private ContainerManager manager;
     private final int containerId;
     private Container container;
@@ -95,6 +108,10 @@ public class ContainerDetailFragment extends Fragment {
 
     @Override
     public void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
+        if (requestCode == 3 && resultCode == Activity.RESULT_OK && data != null && data.getData() != null) {
+            importRuntimePackage(data.getData());
+            return;
+        }
         if (requestCode == MainActivity.OPEN_DIRECTORY_REQUEST_CODE && resultCode == Activity.RESULT_OK) {
             if (data != null) {
                 String path = FileUtils.getFilePathFromUri(data.getData());
@@ -102,6 +119,89 @@ public class ContainerDetailFragment extends Fragment {
             }
             openDirectoryCallback = null;
         }
+    }
+
+    private void selectRuntimePackage() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        startActivityForResult(intent, 3);
+    }
+
+    private void importRuntimePackage(Uri uri) {
+        final Context context = getContext();
+        if (context == null) return;
+        String displayName = getDisplayName(uri);
+        String lowerName = displayName != null ? displayName.toLowerCase(Locale.ROOT) : "";
+        final boolean isProtonPackage = lowerName.endsWith(".wcp");
+        final boolean isWinePackage = lowerName.endsWith(".tzst");
+        if (!isProtonPackage && !isWinePackage) {
+            AppUtils.showToast(context, "Select a supported .tzst Wine or verified .wcp Proton package");
+            return;
+        }
+
+        String baseName = displayName.substring(0, displayName.lastIndexOf('.'));
+        String id = baseName.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9._-]+", "-")
+                .replaceAll("^[^a-z0-9]+", "");
+        if (id.isEmpty()) id = "wine-runtime";
+        if (id.length() > 64) id = id.substring(0, 64);
+        if ("builtin-wine".equals(id)) id = "external-wine";
+        final String runtimeId = isProtonPackage ? PROTON_RUNTIME_ID : id;
+        final String runtimeName = isProtonPackage ? "Proton CachyOS Wine 11 x86_64" :
+                "Wine " + baseName.replace('_', ' ').trim();
+
+        preloaderDialog.show(R.string.preparing_installation);
+        Executors.newSingleThreadExecutor().execute(() -> {
+            File temporaryPackage = null;
+            String error = null;
+            try {
+                temporaryPackage = File.createTempFile("runtime-", isProtonPackage ? ".wcp" : ".tzst", context.getCacheDir());
+                try (InputStream input = context.getContentResolver().openInputStream(uri);
+                     FileOutputStream output = new FileOutputStream(temporaryPackage)) {
+                    if (input == null) throw new IOException("Unable to open selected package");
+                    byte[] buffer = new byte[32768];
+                    int count;
+                    while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                    output.getFD().sync();
+                }
+                File runtimeDirectory = new File(RootFS.find(context).getInstalledWineDir(), "runtimes");
+                if (isProtonPackage) {
+                    ProtonPackageInstaller.install(temporaryPackage, runtimeId, PROTON_RUNTIME_SHA256, runtimeDirectory);
+                }
+                else {
+                    RuntimePackageInstaller.importPackage(temporaryPackage, runtimeId, runtimeName, runtimeDirectory);
+                }
+            }
+            catch (Exception e) {
+                error = e.getMessage() != null ? e.getMessage() : "Runtime import failed";
+            }
+            finally {
+                if (temporaryPackage != null) temporaryPackage.delete();
+            }
+
+            final String importError = error;
+            Activity activity = getActivity();
+            if (activity != null) activity.runOnUiThread(() -> {
+                preloaderDialog.close();
+                if (importError != null) {
+                    AppUtils.showToast(context, importError);
+                    return;
+                }
+                AppUtils.showToast(context, "Runtime installed. Reopen this screen to select it.");
+            });
+        });
+    }
+
+    private String getDisplayName(Uri uri) {
+        try (Cursor cursor = getContext().getContentResolver().query(uri,
+                new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                int index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                if (index >= 0) return cursor.getString(index);
+            }
+        }
+        catch (Exception e) {}
+        return uri.getLastPathSegment();
     }
 
     @Override
@@ -133,6 +233,54 @@ public class ContainerDetailFragment extends Fragment {
         final ArrayList<WineInfo> wineInfos = WineInstaller.getInstalledWineInfos(context);
         final Spinner sWineVersion = view.findViewById(R.id.SWineVersion);
         if (wineInfos.size() > 1) loadWineVersionSpinner(view, sWineVersion, wineInfos);
+
+        final ArrayList<RuntimeDescriptor> runtimeDescriptors = manager.getRuntimeManager().getLaunchableRuntimes();
+        final ArrayList<String> runtimeNames = new ArrayList<>();
+        final ArrayList<String> runtimeIds = new ArrayList<>();
+        final ArrayList<String> runtimeTypes = new ArrayList<>();
+        for (RuntimeDescriptor descriptor : runtimeDescriptors) {
+            runtimeNames.add(descriptor.getDisplayName());
+            runtimeIds.add(descriptor.getId());
+            runtimeTypes.add(descriptor.isBuiltIn() ? "builtin" : "wine");
+        }
+
+        File protonDirectory = new File(RootFS.find(context).getInstalledWineDir(), "runtimes/opt");
+        File[] protonRuntimes = protonDirectory.listFiles();
+        if (protonRuntimes != null) {
+            Arrays.sort(protonRuntimes, (left, right) -> left.getName().compareToIgnoreCase(right.getName()));
+            for (File protonRuntime : protonRuntimes) {
+                if (ProtonPackageInstaller.isValidInstalledRuntime(protonRuntime)) {
+                    runtimeNames.add("Proton · " + protonRuntime.getName());
+                    runtimeIds.add(protonRuntime.getName());
+                    runtimeTypes.add("proton");
+                }
+            }
+        }
+
+        int selectedRuntimePosition = 0;
+        String currentRuntimeId = isEditMode() ? container.getRuntimeId() : "builtin-wine";
+        String currentRuntimeType = isEditMode() ? container.getRuntimeType() : "builtin";
+        boolean currentRuntimeAvailable = false;
+        for (int i = 0; i < runtimeIds.size(); i++) {
+            if (runtimeIds.get(i).equals(currentRuntimeId) && runtimeTypes.get(i).equals(currentRuntimeType)) {
+                selectedRuntimePosition = i;
+                currentRuntimeAvailable = true;
+                break;
+            }
+        }
+        final Spinner sRuntime = view.findViewById(R.id.SRuntime);
+        final ArrayAdapter<String> runtimeAdapter = new ArrayAdapter<>(context, android.R.layout.simple_spinner_dropdown_item, runtimeNames);
+        sRuntime.setAdapter(runtimeAdapter);
+        sRuntime.setSelection(selectedRuntimePosition);
+        view.findViewById(R.id.BTImportRuntime).setOnClickListener((v) -> selectRuntimePackage());
+        TextView runtimeStatus = view.findViewById(R.id.TVRuntimeStatus);
+        if (isEditMode() && !currentRuntimeAvailable) {
+            runtimeStatus.setText("The saved runtime is unavailable or invalid. This container cannot safely start until its matching runtime is reinstalled.");
+            runtimeStatus.setVisibility(View.VISIBLE);
+        }
+        // A container prefix is generated by its selected Wine runtime.
+        // Changing the runtime without rebuilding that prefix can corrupt compatibility.
+        sRuntime.setEnabled(!isEditMode());
 
         loadScreenSizeSpinner(view, isEditMode() ? container.getScreenSize() : Container.DEFAULT_SCREEN_SIZE);
 
@@ -219,6 +367,7 @@ public class ContainerDetailFragment extends Fragment {
                     container.setStartupSelection(startupSelection);
                     container.setBox64Preset(box64Preset);
                     container.setDesktopTheme(desktopTheme);
+                    // Runtime is immutable after creation; its prefix belongs to that runtime.
                     container.saveData();
 
                     saveWineRegistryKeys(view);
@@ -247,8 +396,13 @@ public class ContainerDetailFragment extends Fragment {
                     data.put("startupSelection", startupSelection);
                     data.put("box64Preset", box64Preset);
                     data.put("desktopTheme", desktopTheme);
+                    int runtimePosition = sRuntime.getSelectedItemPosition();
+                    data.put("runtimeId", runtimeIds.get(runtimePosition));
+                    data.put("runtimeType", runtimeTypes.get(runtimePosition));
 
-                    if (wineInfos.size() > 1) {
+                    // Proton WCP prefixes are generated from the package's own Wine build.
+                    // Do not attach a separately selected built-in Wine version to that prefix.
+                    if (wineInfos.size() > 1 && !"proton".equals(runtimeTypes.get(runtimePosition))) {
                         data.put("wineVersion", wineInfos.get(sWineVersion.getSelectedItemPosition()).identifier());
                     }
 

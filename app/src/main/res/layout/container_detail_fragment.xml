@@ -122,6 +122,44 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:text="Wine runtime" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <Spinner
+                    style="@style/ComboBox"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:id="@+id/SRuntime" />
+
+                <ImageButton
+                    style="@style/ListMenuButton"
+                    android:id="@+id/BTImportRuntime"
+                    android:contentDescription="Import Wine runtime"
+                    android:src="@drawable/icon_install" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/TVRuntimeStatus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:textSize="12sp"
+                android:visibility="gone" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Only installed standalone Wine x86_64 runtimes are listed. Runtime is fixed when the container is created because its prefix must match that runtime."
+                android:textSize="12sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
                 android:text="@string/graphics_driver" />
 
             <LinearLayout

@@ -5,6 +5,12 @@ import android.content.Context;
 import androidx.annotation.NonNull;
 
 import com.winlator.core.FileUtils;
+import com.winlator.core.ElfHelper;
+import com.winlator.core.RuntimeDescriptor;
+import com.winlator.core.RuntimeManager;
+import com.winlator.core.ProtonPackageInstaller;
+
+import org.json.JSONObject;
 
 import java.io.File;
 import java.io.IOException;
@@ -18,6 +24,8 @@ public class RootFS {
     public static final String WINEPREFIX = "/home/"+USER+"/.wine";
     private final File rootDir;
     private String winePath = "/opt/wine";
+    private boolean protonRuntime;
+    private boolean runtimeAvailable = true;
 
     private RootFS(File rootDir) {
         this.rootDir = rootDir;
@@ -27,7 +35,57 @@ public class RootFS {
         File legacyDir = new File(context.getFilesDir(), "imagefs");
         File rootDir = new File(context.getFilesDir(), "rootfs");
         if (legacyDir.isDirectory()) legacyDir.renameTo(rootDir);
-        return new RootFS(rootDir);
+
+        RootFS rootFS = new RootFS(rootDir);
+        rootFS.resolveActiveContainerRuntime();
+        return rootFS;
+    }
+
+    /**
+     * Selects an already-installed standalone Wine runtime for the active
+     * container. Missing, invalid, and unsupported runtimes keep built-in Wine.
+     */
+    private void resolveActiveContainerRuntime() {
+        File activeHome = new File(rootDir, HOME_PATH);
+        if (!activeHome.exists()) return;
+
+        try {
+            File containerConfig = new File(activeHome.getCanonicalFile(), ".container");
+            if (!containerConfig.isFile()) return;
+
+            JSONObject config = new JSONObject(FileUtils.readString(containerConfig));
+            String runtimeId = config.optString("runtimeId", "builtin-wine");
+            String runtimeType = config.optString("runtimeType",
+                    "builtin-wine".equals(runtimeId) ? "builtin" : "wine");
+            if ("builtin".equals(runtimeType) || "builtin-wine".equals(runtimeId)) return;
+
+            File runtimeDirectory = new File(getInstalledWineDir(), "runtimes");
+            if ("proton".equals(runtimeType)) {
+                File installedProton = new File(new File(runtimeDirectory, "opt"), runtimeId);
+                if (ProtonPackageInstaller.isValidInstalledRuntime(installedProton)) {
+                    setWinePath(installedProton.getPath());
+                    protonRuntime = true;
+                }
+                else {
+                    runtimeAvailable = false;
+                }
+                return;
+            }
+            if (!"wine".equals(runtimeType)) return;
+            RuntimeDescriptor descriptor = new RuntimeManager(runtimeDirectory).getRuntime(runtimeId);
+            if (descriptor.isBuiltIn() || descriptor.getType() != RuntimeDescriptor.Type.WINE) return;
+
+            File installedRuntime = new File(runtimeDirectory, descriptor.getId());
+            File executable = ElfHelper.findX86_64WineExecutable(installedRuntime);
+            File prefixTemplate = new File(installedRuntime, "container-pattern.tzst");
+            if (executable != null && executable.isFile() && executable.canExecute() &&
+                    prefixTemplate.isFile() && prefixTemplate.length() > 0) {
+                setWinePath(installedRuntime.getPath());
+            }
+        }
+        catch (Exception e) {
+            // Invalid container metadata must never prevent built-in Wine startup.
+        }
     }
 
     public File getRootDir() {
@@ -61,6 +119,15 @@ public class RootFS {
 
     public String getWinePath() {
         return winePath;
+    }
+
+    public boolean isProtonRuntime() {
+        return protonRuntime;
+    }
+
+    /** Prevents silently launching a Proton container with built-in Wine when its runtime is missing. */
+    public boolean isRuntimeAvailable() {
+        return runtimeAvailable;
     }
 
     public void setWinePath(String winePath) {

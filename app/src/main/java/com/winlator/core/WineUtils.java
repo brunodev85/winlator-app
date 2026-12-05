@@ -86,7 +86,8 @@ public abstract class WineUtils {
 
             File corefontsAddedFile = new File(userConfigDir, "corefonts.added");
             if (!corefontsAddedFile.isFile()) {
-                setupSystemFonts(registryEditor);
+                RootFS rootFS = RootFS.find(context);
+                setupSystemFonts(registryEditor, rootFS.getWinePath());
                 FileUtils.writeString(corefontsAddedFile, String.valueOf(System.currentTimeMillis()));
             }
         }
@@ -328,7 +329,8 @@ public abstract class WineUtils {
         }
     }
 
-    private static void setupSystemFonts(WineRegistryEditor registryEditor) {
+    private static void setupSystemFonts(WineRegistryEditor registryEditor, String winePath) {
+        String wineDosPath = "Z:" + winePath.replace("/", "\\");
         final String[][] corefonts = {
             {"Andale Mono (TrueType)", "andalemo.ttf"},
             {"Arial (TrueType)", "arial.ttf"},
@@ -366,11 +368,11 @@ public abstract class WineUtils {
         registryEditor.setStringValues("Software\\Microsoft\\Windows NT\\CurrentVersion\\Fonts", corefonts);
 
         final String[][] wineFonts = {
-            {"Marlett (TrueType)", "Z:\\opt\\wine\\share\\wine\\fonts\\marlett.ttf"},
-            {"Symbol (TrueType)", "Z:\\opt\\wine\\share\\wine\\fonts\\symbol.ttf"},
-            {"Tahoma (TrueType)", "Z:\\opt\\wine\\share\\wine\\fonts\\tahoma.ttf"},
-            {"Tahoma Bold (TrueType)", "Z:\\opt\\wine\\share\\wine\\fonts\\tahomabd.ttf"},
-            {"Wingdings (TrueType)", "Z:\\opt\\wine\\share\\wine\\fonts\\wingding.ttf"}
+            {"Marlett (TrueType)", wineDosPath+"\\share\\wine\\fonts\\marlett.ttf"},
+            {"Symbol (TrueType)", wineDosPath+"\\share\\wine\\fonts\\symbol.ttf"},
+            {"Tahoma (TrueType)", wineDosPath+"\\share\\wine\\fonts\\tahoma.ttf"},
+            {"Tahoma Bold (TrueType)", wineDosPath+"\\share\\wine\\fonts\\tahomabd.ttf"},
+            {"Wingdings (TrueType)", wineDosPath+"\\share\\wine\\fonts\\wingding.ttf"}
         };
 
         registryEditor.setStringValues("Software\\Microsoft\\Windows\\CurrentVersion\\Fonts", wineFonts);

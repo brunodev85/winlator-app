@@ -163,12 +163,17 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         menu.findItem(R.id.menu_item_logs).setVisible(enableLogs);
         navigationView.setNavigationItemSelectedListener(this);
 
-        rootFS = RootFS.find(this);
-
         if (!isGenerateWineprefix()) {
             ContainerManager containerManager = new ContainerManager(this);
             container = containerManager.getContainerById(getIntent().getIntExtra("container_id", 0));
+            if (container == null) {
+                finish();
+                return;
+            }
             containerManager.activateContainer(container);
+
+            // Resolve the selected runtime after switching the active container symlink.
+            rootFS = RootFS.find(this);
 
             boolean wineprefixNeedsUpdate = container.getExtra("wineprefixNeedsUpdate").equals("t");
             if (wineprefixNeedsUpdate) {
@@ -228,6 +233,9 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             this.graphicsDriverConfig = GraphicsDrivers.parseConfigs(graphicsDriver, graphicsDriverConfig);
             this.dxwrapper = DXWrappers.parseIdentifier(dxwrapper);
             this.dxwrapperConfig = DXWrappers.parseConfigs(dxwrapper, dxwrapperConfig);
+        }
+        else {
+            rootFS = RootFS.find(this);
         }
 
         preloaderDialog.show(R.string.starting_up);

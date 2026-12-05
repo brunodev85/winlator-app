@@ -3,6 +3,7 @@ package com.winlator.xenvironment.components;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Process;
+import android.util.Log;
 
 import androidx.preference.PreferenceManager;
 
@@ -35,6 +36,10 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
     public void start() {
         synchronized (lock) {
             stop();
+            if (!environment.getRootFS().isRuntimeAvailable()) {
+                Log.e("GuestProgramLauncher", "Selected runtime is unavailable or invalid; refusing built-in Wine fallback");
+                return;
+            }
             extractBox64File();
             copyDefaultBox64RCFile();
             pid = execGuestProgram();
@@ -95,12 +100,35 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
         envVars.put("USER", RootFS.USER);
         envVars.put("TMPDIR", rootDir+"/tmp");
         envVars.put("DISPLAY", ":0");
-        envVars.put("PATH", rootDir+rootFS.getWinePath()+"/bin:"+rootDir+"/usr/local/bin:"+rootDir+"/usr/bin");
+        if (rootFS.isProtonRuntime()) {
+            envVars.put("SteamGameId", "0");
+            envVars.put("PROTON_AUDIO_CONVERT", "0");
+            envVars.put("PROTON_VIDEO_CONVERT", "0");
+            envVars.put("PROTON_DEMUX", "0");
+        }
+        String runtimePath = rootDir+rootFS.getWinePath()+"/bin:"+rootDir+"/usr/local/bin:"+rootDir+"/usr/bin";
+        envVars.put("PATH", runtimePath);
         envVars.put("LD_LIBRARY_PATH", rootFS.getLibDir().getPath());
-        envVars.put("BOX64_LD_LIBRARY_PATH", rootDir+"/lib/x86_64-linux-gnu");
+        StringBuilder box64LibraryPath = new StringBuilder(rootDir+"/lib/x86_64-linux-gnu");
+        File runtimeDir = new File(rootDir.getPath()+rootFS.getWinePath());
+        appendExistingLibraryPath(box64LibraryPath, new File(runtimeDir, "lib"));
+        appendExistingLibraryPath(box64LibraryPath, new File(runtimeDir, "lib64"));
+        String requiredBox64LibraryPath = box64LibraryPath.toString();
+        envVars.put("BOX64_LD_LIBRARY_PATH", requiredBox64LibraryPath);
         envVars.put("ANDROID_SYSVSHM_SERVER", rootDir+UnixSocketConfig.SYSVSHM_SERVER_PATH);
 
-        if (this.envVars != null) envVars.putAll(this.envVars);
+        String customPath = "";
+        String customBox64LibraryPath = "";
+        if (this.envVars != null) {
+            customPath = this.envVars.get("PATH");
+            customBox64LibraryPath = this.envVars.get("BOX64_LD_LIBRARY_PATH");
+            envVars.putAll(this.envVars);
+        }
+
+        // Keep the selected runtime first so Wine helpers and child processes resolve it.
+        envVars.put("PATH", appendPath(runtimePath, customPath));
+        // Preserve user library additions without allowing them to hide runtime libraries.
+        envVars.put("BOX64_LD_LIBRARY_PATH", appendPath(requiredBox64LibraryPath, customBox64LibraryPath));
 
         File shmDir = new File(rootDir, "/tmp/shm");
         if (!shmDir.isDirectory()) shmDir.mkdirs();
@@ -113,6 +141,16 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
             }
             if (terminationCallback != null) terminationCallback.call(status);
         });
+    }
+
+    private static void appendExistingLibraryPath(StringBuilder paths, File directory) {
+        if (directory.isDirectory()) paths.append(File.pathSeparator).append(directory.getAbsolutePath());
+    }
+
+    private static String appendPath(String primary, String secondary) {
+        if (secondary == null || secondary.isEmpty()) return primary;
+        if (primary == null || primary.isEmpty()) return secondary;
+        return primary+File.pathSeparator+secondary;
     }
 
     private void extractBox64File() {
