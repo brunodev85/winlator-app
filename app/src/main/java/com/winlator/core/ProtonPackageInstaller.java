@@ -187,6 +187,59 @@ public final class ProtonPackageInstaller {
         return false;
     }
 
+    /**
+     * Creates a container prefix from the installed Proton runtime and copies
+     * that runtime's PE DLLs into the prefix, matching the x86_64 upstream layout.
+     * This method is intentionally not wired into runtime selection until the
+     * Proton launch adapter is implemented.
+     */
+    public static void installContainerPrefix(File runtimeRoot, File containerDir) throws IOException {
+        if (runtimeRoot == null || containerDir == null || !runtimeRoot.isDirectory()) {
+            throw new IOException("Installed Proton runtime and container directory are required");
+        }
+        File prefixPack = new File(runtimeRoot, PREFIX_PACK);
+        validatePrefixPack(prefixPack);
+        if (!containerDir.exists() && !containerDir.mkdirs()) {
+            throw new IOException("Unable to create container directory");
+        }
+        if (!containerDir.isDirectory()) throw new IOException("Container path is not a directory");
+
+        extractXzTarSafely(prefixPack, containerDir);
+        File windowsDir = new File(containerDir, ".wine/drive_c/windows");
+        copyRuntimeDlls(new File(runtimeRoot, "lib/wine/x86_64-windows"),
+                new File(windowsDir, "system32"));
+        copyRuntimeDlls(new File(runtimeRoot, "lib/wine/i386-windows"),
+                new File(windowsDir, "syswow64"));
+    }
+
+    private static void copyRuntimeDlls(File sourceDirectory, File destinationDirectory) throws IOException {
+        if (!sourceDirectory.isDirectory()) {
+            throw new IOException("Missing Proton PE runtime directory: " + sourceDirectory.getPath());
+        }
+        if (!destinationDirectory.isDirectory() && !destinationDirectory.mkdirs()) {
+            throw new IOException("Unable to create Windows prefix directory: " + destinationDirectory.getPath());
+        }
+
+        File staleIcu = new File(destinationDirectory, "icu.dll");
+        if (staleIcu.exists() && !FileUtils.delete(staleIcu)) {
+            throw new IOException("Unable to remove incompatible prefix icu.dll");
+        }
+
+        File[] files = sourceDirectory.listFiles();
+        if (files == null) throw new IOException("Unable to read Proton PE runtime directory");
+        for (File source : files) {
+            if (!source.isFile() || FileUtils.isSymlink(source)) continue;
+            String name = source.getName();
+            if ("tabtip.exe".equalsIgnoreCase(name) || "icu.dll".equalsIgnoreCase(name)) continue;
+
+            File destination = new File(destinationDirectory, name);
+            if (destination.exists()) continue;
+            if (!FileUtils.copy(source, destination)) {
+                throw new IOException("Unable to copy Proton runtime file: " + name);
+            }
+        }
+    }
+
     private static void validatePrefixPack(File prefixPack) throws IOException {
         if (!prefixPack.isFile() || prefixPack.length() == 0) {
             throw new IOException("WCP prefixPack.txz is missing or empty");
