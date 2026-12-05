@@ -5,6 +5,11 @@ import android.content.Context;
 import androidx.annotation.NonNull;
 
 import com.winlator.core.FileUtils;
+import com.winlator.core.ElfHelper;
+import com.winlator.core.RuntimeDescriptor;
+import com.winlator.core.RuntimeManager;
+
+import org.json.JSONObject;
 
 import java.io.File;
 import java.io.IOException;
@@ -27,7 +32,43 @@ public class RootFS {
         File legacyDir = new File(context.getFilesDir(), "imagefs");
         File rootDir = new File(context.getFilesDir(), "rootfs");
         if (legacyDir.isDirectory()) legacyDir.renameTo(rootDir);
-        return new RootFS(rootDir);
+
+        RootFS rootFS = new RootFS(rootDir);
+        rootFS.resolveActiveContainerRuntime();
+        return rootFS;
+    }
+
+    /**
+     * Selects an already-installed standalone Wine runtime for the active
+     * container. Missing, invalid, and unsupported runtimes keep built-in Wine.
+     */
+    private void resolveActiveContainerRuntime() {
+        File activeHome = new File(rootDir, HOME_PATH);
+        if (!activeHome.exists()) return;
+
+        try {
+            File containerConfig = new File(activeHome.getCanonicalFile(), ".container");
+            if (!containerConfig.isFile()) return;
+
+            JSONObject config = new JSONObject(FileUtils.readString(containerConfig));
+            String runtimeId = config.optString("runtimeId", "builtin-wine");
+            if ("builtin-wine".equals(runtimeId)) return;
+
+            File runtimeDirectory = new File(getInstalledWineDir(), "runtimes");
+            RuntimeDescriptor descriptor = new RuntimeManager(runtimeDirectory).getRuntime(runtimeId);
+            if (descriptor.isBuiltIn() || descriptor.getType() != RuntimeDescriptor.Type.WINE) return;
+
+            File installedRuntime = new File(runtimeDirectory, descriptor.getId());
+            File wine = new File(installedRuntime, "bin/wine");
+            File wine64 = new File(installedRuntime, "bin/wine64");
+            File executable = wine64.isFile() ? wine64 : wine;
+            if (executable.isFile() && ElfHelper.is64Bit(executable)) {
+                setWinePath(installedRuntime.getPath());
+            }
+        }
+        catch (Exception e) {
+            // Invalid container metadata must never prevent built-in Wine startup.
+        }
     }
 
     public File getRootDir() {
