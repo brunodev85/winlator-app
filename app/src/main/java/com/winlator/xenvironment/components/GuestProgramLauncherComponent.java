@@ -3,6 +3,7 @@ package com.winlator.xenvironment.components;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Process;
+import android.util.Log;
 
 import androidx.preference.PreferenceManager;
 
@@ -35,6 +36,10 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
     public void start() {
         synchronized (lock) {
             stop();
+            if (!environment.getRootFS().isRuntimeAvailable()) {
+                Log.e("GuestProgramLauncher", "Selected runtime is unavailable or invalid; refusing built-in Wine fallback");
+                return;
+            }
             extractBox64File();
             copyDefaultBox64RCFile();
             pid = execGuestProgram();
@@ -95,6 +100,12 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
         envVars.put("USER", RootFS.USER);
         envVars.put("TMPDIR", rootDir+"/tmp");
         envVars.put("DISPLAY", ":0");
+        if (rootFS.isProtonRuntime()) {
+            envVars.put("SteamGameId", "0");
+            envVars.put("PROTON_AUDIO_CONVERT", "0");
+            envVars.put("PROTON_VIDEO_CONVERT", "0");
+            envVars.put("PROTON_DEMUX", "0");
+        }
         String runtimePath = rootDir+rootFS.getWinePath()+"/bin:"+rootDir+"/usr/local/bin:"+rootDir+"/usr/bin";
         envVars.put("PATH", runtimePath);
         envVars.put("LD_LIBRARY_PATH", rootFS.getLibDir().getPath());
