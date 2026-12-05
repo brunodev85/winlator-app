@@ -42,6 +42,7 @@ public class Container {
     private String drives = DEFAULT_DRIVES;
     private String wineVersion = WineInfo.MAIN_WINE_INFO.identifier();
     private String runtimeId = "builtin-wine";
+    private String runtimeType = "builtin";
     private byte hudMode = (byte)FrameRating.Mode.DISABLED.ordinal();
     private byte startupSelection = STARTUP_SELECTION_ESSENTIAL;
     private String cpuList;
@@ -248,6 +249,18 @@ public class Container {
         this.runtimeId = runtimeId;
     }
 
+    /** Runtime family is persisted separately because Proton WCP is not a Wine .tzst package. */
+    public String getRuntimeType() {
+        return runtimeType;
+    }
+
+    public void setRuntimeType(String runtimeType) {
+        if (!"builtin".equals(runtimeType) && !"wine".equals(runtimeType) && !"proton".equals(runtimeType)) {
+            throw new IllegalArgumentException("Invalid runtime type");
+        }
+        this.runtimeType = runtimeType;
+    }
+
     public File getConfigFile() {
         return new File(rootDir, ".container");
     }
@@ -320,6 +333,7 @@ public class Container {
 
             if (!WineInfo.isMainWineVersion(wineVersion)) data.put("wineVersion", wineVersion);
             if (!"builtin-wine".equals(runtimeId)) data.put("runtimeId", runtimeId);
+            if (!"builtin".equals(runtimeType)) data.put("runtimeType", runtimeType);
             FileUtils.writeString(getConfigFile(), data.toString());
         }
         catch (JSONException e) {}
@@ -328,6 +342,7 @@ public class Container {
     public void loadData(JSONObject data) throws JSONException {
         wineVersion = WineInfo.MAIN_WINE_INFO.identifier();
         runtimeId = "builtin-wine";
+        runtimeType = "builtin";
         dxwrapperConfig = "";
         graphicsDriverConfig = "";
         audioDriverConfig = "";
@@ -405,6 +420,9 @@ public class Container {
                     break;
             }
         }
+        // Older containers only stored runtimeId; retain their Wine behavior.
+        if (!data.has("runtimeType") && !"builtin-wine".equals(runtimeId)) runtimeType = "wine";
+        if ("builtin-wine".equals(runtimeId)) runtimeType = "builtin";
     }
 
     public static void checkObsoleteOrMissingProperties(JSONObject data) {
