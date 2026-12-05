@@ -6,26 +6,71 @@ import java.io.IOException;
 import java.io.InputStream;
 
 public abstract class ElfHelper {
-    private static final byte ELF_CLASS_32 = 1;
-    private static final byte ELF_CLASS_64 = 2;
+    private static final int ELF_HEADER_SIZE = 20;
+    private static final int ELF_CLASS_OFFSET = 4;
+    private static final int ELF_DATA_OFFSET = 5;
+    private static final int ELF_MACHINE_OFFSET = 18;
+    private static final int ELF_CLASS_32 = 1;
+    private static final int ELF_CLASS_64 = 2;
+    private static final int ELF_DATA_LSB = 1;
+    private static final int ELF_DATA_MSB = 2;
+    private static final int EM_X86_64 = 62;
+    private static final int EM_AARCH64 = 183;
+
+    private static byte[] readHeader(File binFile) {
+        if (binFile == null || !binFile.isFile()) return null;
+        byte[] header = new byte[ELF_HEADER_SIZE];
+        try (InputStream input = new FileInputStream(binFile)) {
+            int offset = 0;
+            while (offset < header.length) {
+                int count = input.read(header, offset, header.length - offset);
+                if (count < 0) return null;
+                offset += count;
+            }
+            if ((header[0] & 0xff) != 0x7f || header[1] != 'E' ||
+                    header[2] != 'L' || header[3] != 'F') return null;
+            if (header[ELF_DATA_OFFSET] != ELF_DATA_LSB &&
+                    header[ELF_DATA_OFFSET] != ELF_DATA_MSB) return null;
+            return header;
+        }
+        catch (IOException e) {
+            return null;
+        }
+    }
+
+    private static int getMachine(byte[] header) {
+        if (header == null) return -1;
+        boolean littleEndian = header[ELF_DATA_OFFSET] == ELF_DATA_LSB;
+        int low = header[ELF_MACHINE_OFFSET] & 0xff;
+        int high = header[ELF_MACHINE_OFFSET + 1] & 0xff;
+        return littleEndian ? low | (high << 8) : (low << 8) | high;
+    }
 
     private static int getEIClass(File binFile) {
-        try (InputStream inStream = new FileInputStream(binFile)) {
-            byte[] header = new byte[52];
-            inStream.read(header);
-            if (header[0] == 0x7F && header[1] == 'E' && header[2] == 'L' && header[3] == 'F') {
-                return header[4];
-            }
-        }
-        catch (IOException e) {}
-        return 0;
+        byte[] header = readHeader(binFile);
+        return header != null ? header[ELF_CLASS_OFFSET] & 0xff : 0;
     }
 
     public static boolean is32Bit(File binFile) {
         return getEIClass(binFile) == ELF_CLASS_32;
     }
 
+    /** Checks ELF class only; use an architecture-specific method for runtime validation. */
     public static boolean is64Bit(File binFile) {
         return getEIClass(binFile) == ELF_CLASS_64;
+    }
+
+    /** True only for a valid ELF64 executable whose e_machine is EM_X86_64. */
+    public static boolean is64BitX86_64(File binFile) {
+        byte[] header = readHeader(binFile);
+        return header != null && (header[ELF_CLASS_OFFSET] & 0xff) == ELF_CLASS_64 &&
+                getMachine(header) == EM_X86_64;
+    }
+
+    /** True only for a valid ELF64 executable whose e_machine is EM_AARCH64. */
+    public static boolean is64BitArm64(File binFile) {
+        byte[] header = readHeader(binFile);
+        return header != null && (header[ELF_CLASS_OFFSET] & 0xff) == ELF_CLASS_64 &&
+                getMachine(header) == EM_AARCH64;
     }
 }

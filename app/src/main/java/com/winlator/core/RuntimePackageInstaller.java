@@ -54,7 +54,7 @@ public final class RuntimePackageInstaller {
             File wine64 = new File(runtimeRoot, "bin/wine64");
             File executable = wine64.isFile() ? wine64 : wine;
             File prefixTemplate = new File(runtimeRoot, "container-pattern.tzst");
-            if (!executable.isFile() || !ElfHelper.is64Bit(executable)) {
+            if (!executable.isFile() || !ElfHelper.is64BitX86_64(executable)) {
                 throw new IOException("Package does not contain a 64-bit Wine executable at bin/wine or bin/wine64");
             }
             // Some archive producers omit executable mode bits. Enforce the

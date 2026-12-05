@@ -67,7 +67,7 @@ public final class RuntimeManager {
             File executable = wine64.isFile() ? wine64 : wine;
             File prefixTemplate = new File(installed, "container-pattern.tzst");
             if (packageFile != null && packageFile.isFile() &&
-                    executable.isFile() && ElfHelper.is64Bit(executable) &&
+                    executable.isFile() && ElfHelper.is64BitX86_64(executable) &&
                     prefixTemplate.isFile() && prefixTemplate.length() > 0) {
                 result.add(descriptor);
                 seenIds.add(descriptor.getId());
@@ -98,7 +98,7 @@ public final class RuntimeManager {
         File wine64 = new File(installed, "bin/wine64");
         File executable = wine64.isFile() ? wine64 : wine;
         File prefixTemplate = new File(installed, "container-pattern.tzst");
-        if (!executable.isFile() || !ElfHelper.is64Bit(executable) ||
+        if (!executable.isFile() || !ElfHelper.is64BitX86_64(executable) ||
                 !prefixTemplate.isFile() || prefixTemplate.length() == 0) {
             return RuntimeDescriptor.builtInWine();
         }

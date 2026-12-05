@@ -74,6 +74,96 @@ public class RuntimeManagerTest {
                 "arm64", "test.tzst", repeat('a', 64), false);
     }
 
+    @Test
+    public void identifiesX86_64ElfByMachineNotOnlyClass() throws Exception {
+        File directory = Files.createTempDirectory("elf-machine").toFile();
+        try {
+            File x86 = new File(directory, "wine-x86_64");
+            File arm = new File(directory, "wine-arm64");
+            File truncated = new File(directory, "truncated");
+            writeElfHeader(x86, 2, 1, 62);
+            writeElfHeader(arm, 2, 1, 183);
+            Files.write(truncated.toPath(), new byte[] {0x7f, 'E', 'L', 'F', 2});
+
+            assertTrue(ElfHelper.is64Bit(x86));
+            assertTrue(ElfHelper.is64BitX86_64(x86));
+            assertFalse(ElfHelper.is64BitX86_64(arm));
+            assertTrue(ElfHelper.is64BitArm64(arm));
+            assertFalse(ElfHelper.is64BitX86_64(truncated));
+        }
+        finally {
+            delete(directory);
+        }
+    }
+
+    @Test
+    public void runtimeManagerRejectsArm64ElfForX86_64Runtime() throws Exception {
+        File directory = Files.createTempDirectory("runtime-elf").toFile();
+        try {
+            byte[] packageBytes = "runtime archive placeholder".getBytes(StandardCharsets.UTF_8);
+            File packageFile = new File(directory, "wine11.tzst");
+            Files.write(packageFile.toPath(), packageBytes);
+            File installed = new File(directory, "wine11/bin");
+            assertTrue(installed.mkdirs());
+            writeElfHeader(new File(installed, "wine"), 2, 1, 183);
+            File prefix = new File(directory, "wine11/container-pattern.tzst");
+            Files.write(prefix.toPath(), new byte[] {1});
+            writeMetadata(directory, "wine11", "Wine 11", "WINE",
+                    packageFile.getName(), sha256(packageBytes));
+
+            RuntimeManager manager = new RuntimeManager(directory);
+            assertEquals("builtin-wine", manager.getRuntime("wine11").getId());
+            assertEquals(1, manager.getLaunchableRuntimes().size());
+        }
+        finally {
+            delete(directory);
+        }
+    }
+
+    @Test
+    public void runtimeManagerAcceptsX86_64ElfForX86_64Runtime() throws Exception {
+        File directory = Files.createTempDirectory("runtime-elf").toFile();
+        try {
+            byte[] packageBytes = "runtime archive placeholder".getBytes(StandardCharsets.UTF_8);
+            File packageFile = new File(directory, "wine11.tzst");
+            Files.write(packageFile.toPath(), packageBytes);
+            File installed = new File(directory, "wine11/bin");
+            assertTrue(installed.mkdirs());
+            writeElfHeader(new File(installed, "wine"), 2, 1, 62);
+            File prefix = new File(directory, "wine11/container-pattern.tzst");
+            Files.write(prefix.toPath(), new byte[] {1});
+            writeMetadata(directory, "wine11", "Wine 11", "WINE",
+                    packageFile.getName(), sha256(packageBytes));
+
+            RuntimeManager manager = new RuntimeManager(directory);
+            assertEquals("wine11", manager.getRuntime("wine11").getId());
+            assertEquals(2, manager.getLaunchableRuntimes().size());
+        }
+        finally {
+            delete(directory);
+        }
+    }
+
+    private static void writeElfHeader(File file, int elfClass, int dataEncoding, int machine) throws Exception {
+        byte[] header = new byte[20];
+        header[0] = 0x7f;
+        header[1] = 'E';
+        header[2] = 'L';
+        header[3] = 'F';
+        header[4] = (byte)elfClass;
+        header[5] = (byte)dataEncoding;
+        header[6] = 1;
+        if (dataEncoding == 1) {
+            header[18] = (byte)(machine & 0xff);
+            header[19] = (byte)((machine >>> 8) & 0xff);
+        }
+        else {
+            header[18] = (byte)((machine >>> 8) & 0xff);
+            header[19] = (byte)(machine & 0xff);
+        }
+        Files.write(file.toPath(), header);
+    }
+
     private static void writeMetadata(File directory, String id, String name, String type,
                                       String packageName, String checksum) throws Exception {
         String value = "id=" + id + "\nname=" + name + "\ntype=" + type
