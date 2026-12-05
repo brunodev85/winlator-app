@@ -95,16 +95,29 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
         envVars.put("USER", RootFS.USER);
         envVars.put("TMPDIR", rootDir+"/tmp");
         envVars.put("DISPLAY", ":0");
-        envVars.put("PATH", rootDir+rootFS.getWinePath()+"/bin:"+rootDir+"/usr/local/bin:"+rootDir+"/usr/bin");
+        String runtimePath = rootDir+rootFS.getWinePath()+"/bin:"+rootDir+"/usr/local/bin:"+rootDir+"/usr/bin";
+        envVars.put("PATH", runtimePath);
         envVars.put("LD_LIBRARY_PATH", rootFS.getLibDir().getPath());
         StringBuilder box64LibraryPath = new StringBuilder(rootDir+"/lib/x86_64-linux-gnu");
         File runtimeDir = new File(rootDir.getPath()+rootFS.getWinePath());
         appendExistingLibraryPath(box64LibraryPath, new File(runtimeDir, "lib"));
         appendExistingLibraryPath(box64LibraryPath, new File(runtimeDir, "lib64"));
-        envVars.put("BOX64_LD_LIBRARY_PATH", box64LibraryPath.toString());
+        String requiredBox64LibraryPath = box64LibraryPath.toString();
+        envVars.put("BOX64_LD_LIBRARY_PATH", requiredBox64LibraryPath);
         envVars.put("ANDROID_SYSVSHM_SERVER", rootDir+UnixSocketConfig.SYSVSHM_SERVER_PATH);
 
-        if (this.envVars != null) envVars.putAll(this.envVars);
+        String customPath = "";
+        String customBox64LibraryPath = "";
+        if (this.envVars != null) {
+            customPath = this.envVars.get("PATH");
+            customBox64LibraryPath = this.envVars.get("BOX64_LD_LIBRARY_PATH");
+            envVars.putAll(this.envVars);
+        }
+
+        // Keep the selected runtime first so Wine helpers and child processes resolve it.
+        envVars.put("PATH", appendPath(runtimePath, customPath));
+        // Preserve user library additions without allowing them to hide runtime libraries.
+        envVars.put("BOX64_LD_LIBRARY_PATH", appendPath(requiredBox64LibraryPath, customBox64LibraryPath));
 
         File shmDir = new File(rootDir, "/tmp/shm");
         if (!shmDir.isDirectory()) shmDir.mkdirs();
