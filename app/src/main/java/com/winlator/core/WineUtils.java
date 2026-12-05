@@ -369,10 +369,10 @@ public abstract class WineUtils {
 
         final String[][] wineFonts = {
             {"Marlett (TrueType)", wineDosPath+"\\share\\wine\\fonts\\marlett.ttf"},
-            {"Symbol (TrueType)", wineDosPath+"\\share\\wine\\fonts\\\\symbol.ttf"},
-            {"Tahoma (TrueType)", wineDosPath+"\\share\\wine\\fonts\\\\tahoma.ttf"},
-            {"Tahoma Bold (TrueType)", wineDosPath+"\\share\\wine\\fonts\\\\tahomabd.ttf"},
-            {"Wingdings (TrueType)", wineDosPath+"\\share\\wine\\fonts\\\\wingding.ttf"}
+            {"Symbol (TrueType)", wineDosPath+"\\share\\wine\\fonts\\symbol.ttf"},
+            {"Tahoma (TrueType)", wineDosPath+"\\share\\wine\\fonts\\tahoma.ttf"},
+            {"Tahoma Bold (TrueType)", wineDosPath+"\\share\\wine\\fonts\\tahomabd.ttf"},
+            {"Wingdings (TrueType)", wineDosPath+"\\share\\wine\\fonts\\wingding.ttf"}
         };
 
         registryEditor.setStringValues("Software\\Microsoft\\Windows\\CurrentVersion\\Fonts", wineFonts);
