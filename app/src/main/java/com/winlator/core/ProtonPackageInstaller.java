@@ -422,7 +422,7 @@ public final class ProtonPackageInstaller {
     static void validateRelativeLink(String name, String target) throws IOException {
         // Wine prefixes conventionally map Z: to the runtime-visible filesystem root.
         // Permit only this exact link; arbitrary absolute links remain rejected.
-        String normalizedName = name == null ? "" : name.replace('\\\\', '/');
+        String normalizedName = name == null ? "" : name.replace('\\', '/');
         if (".wine/dosdevices/z:".equals(normalizedName) && "/".equals(target)) {
             return;
         }
