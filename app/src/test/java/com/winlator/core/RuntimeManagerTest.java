@@ -77,7 +77,9 @@ public class RuntimeManagerTest {
             Files.write(packageFile.toPath(), archive);
             File installed = new File(directory, "wine11/bin");
             assertTrue(installed.mkdirs());
-            writeElfHeader(new File(installed, "wine"), 2, 1, 62);
+            File wine = new File(installed, "wine");
+            writeElfHeader(wine, 2, 1, 62);
+            assertTrue(wine.setExecutable(true, false));
             Files.write(new File(directory, "wine11/container-pattern.tzst").toPath(), new byte[] {1});
             writeMetadata(directory, "wine11", "Wine 11", "WINE",
                     packageFile.getName(), sha256(archive));
@@ -154,7 +156,9 @@ public class RuntimeManagerTest {
             Files.write(packageFile.toPath(), packageBytes);
             File installed = new File(directory, "wine11/bin");
             assertTrue(installed.mkdirs());
-            writeElfHeader(new File(installed, "wine"), 2, 1, 62);
+            File wine = new File(installed, "wine");
+            writeElfHeader(wine, 2, 1, 62);
+            assertTrue(wine.setExecutable(true, false));
             File prefix = new File(directory, "wine11/container-pattern.tzst");
             Files.write(prefix.toPath(), new byte[] {1});
             writeMetadata(directory, "wine11", "Wine 11", "WINE",
@@ -163,6 +167,32 @@ public class RuntimeManagerTest {
             RuntimeManager manager = new RuntimeManager(directory);
             assertEquals("wine11", manager.getRuntime("wine11").getId());
             assertEquals(2, manager.getLaunchableRuntimes().size());
+        }
+        finally {
+            delete(directory);
+        }
+    }
+
+    @Test
+    public void runtimeManagerRejectsNonExecutableWineEntrypoint() throws Exception {
+        File directory = Files.createTempDirectory("runtime-permissions").toFile();
+        try {
+            byte[] packageBytes = "runtime archive placeholder".getBytes(StandardCharsets.UTF_8);
+            File packageFile = new File(directory, "wine11.tzst");
+            Files.write(packageFile.toPath(), packageBytes);
+            File installed = new File(directory, "wine11/bin");
+            assertTrue(installed.mkdirs());
+            File wine = new File(installed, "wine");
+            writeElfHeader(wine, 2, 1, 62);
+            assertTrue(wine.setExecutable(false, false));
+            assertFalse(wine.canExecute());
+            Files.write(new File(directory, "wine11/container-pattern.tzst").toPath(), new byte[] {1});
+            writeMetadata(directory, "wine11", "Wine 11", "WINE",
+                    packageFile.getName(), sha256(packageBytes));
+
+            RuntimeManager manager = new RuntimeManager(directory);
+            assertEquals("builtin-wine", manager.getRuntime("wine11").getId());
+            assertEquals(1, manager.getLaunchableRuntimes().size());
         }
         finally {
             delete(directory);
