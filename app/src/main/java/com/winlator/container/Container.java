@@ -409,6 +409,9 @@ public class Container {
                 case "runtimeId" :
                     setRuntimeId(data.getString(key));
                     break;
+                case "runtimeType":
+                    setRuntimeType(data.getString(key));
+                    break;
                 case "box64Preset" :
                     setBox64Preset(data.getString(key));
                     break;
