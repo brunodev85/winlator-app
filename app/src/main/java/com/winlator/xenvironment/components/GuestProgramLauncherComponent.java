@@ -136,6 +136,12 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
         if (directory.isDirectory()) paths.append(File.pathSeparator).append(directory.getAbsolutePath());
     }
 
+    private static String appendPath(String primary, String secondary) {
+        if (secondary == null || secondary.isEmpty()) return primary;
+        if (primary == null || primary.isEmpty()) return secondary;
+        return primary+File.pathSeparator+secondary;
+    }
+
     private void extractBox64File() {
         Context context = environment.getContext();
         SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(context);
