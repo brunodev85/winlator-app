@@ -141,7 +141,7 @@ public final class RuntimePackageInstaller {
 
     private static File resolveEntry(File root, String entryName) throws IOException {
         if (entryName == null || entryName.isEmpty() || entryName.startsWith("/") ||
-                entryName.indexOf('\\0') >= 0 || entryName.matches("^[A-Za-z]:.*")) {
+                entryName.indexOf((char) 0) >= 0 || entryName.matches("^[A-Za-z]:.*")) {
             throw new IOException("Invalid archive path");
         }
         File output = new File(root, entryName);
@@ -155,7 +155,7 @@ public final class RuntimePackageInstaller {
 
     private static void validateLinkTarget(File root, File link, String target) throws IOException {
         if (target == null || target.isEmpty() || target.startsWith("/") ||
-                target.matches("^[A-Za-z]:.*") || target.indexOf('\\0') >= 0) {
+                target.matches("^[A-Za-z]:.*") || target.indexOf((char) 0) >= 0) {
             throw new IOException("Invalid symbolic link target");
         }
         File parent = link.getParentFile();
