@@ -400,7 +400,9 @@ public class ContainerDetailFragment extends Fragment {
                     data.put("runtimeId", runtimeIds.get(runtimePosition));
                     data.put("runtimeType", runtimeTypes.get(runtimePosition));
 
-                    if (wineInfos.size() > 1) {
+                    // Proton WCP prefixes are generated from the package's own Wine build.
+                    // Do not attach a separately selected built-in Wine version to that prefix.
+                    if (wineInfos.size() > 1 && !"proton".equals(runtimeTypes.get(runtimePosition))) {
                         data.put("wineVersion", wineInfos.get(sWineVersion.getSelectedItemPosition()).identifier());
                     }
 
