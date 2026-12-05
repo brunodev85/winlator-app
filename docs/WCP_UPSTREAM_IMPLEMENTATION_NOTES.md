@@ -39,6 +39,41 @@ The upstream `WineInfo` model resolves installed runtime identifiers to `opt/<id
 
 The inspected launcher source does not, by itself, document a complete WCP `profile.json` schema or prove how the selected CachyOS package's `prefixPack.txz` is consumed. A safe port still needs the exact package contents and the full call chain that selects the Wine/Proton profile and initializes the prefix. This gap is why the WCP importer remains disabled.
 
+## Exact WCP manifest and prefix flow verified from build/source
+
+The CachyOS Android build script creates the outer WCP as an **XZ-compressed TAR** (not Zstandard). Its generated `profile.json` has this shape:
+
+```json
+{
+  "type": "Proton",
+  "versionName": "11.0-2-x86_64",
+  "versionCode": 1,
+  "description": "Proton 11.0-2 x86_64 (bionic)",
+  "files": [],
+  "wine": {
+    "binPath": "bin",
+    "libPath": "lib",
+    "prefixPack": "prefixPack.txz"
+  }
+}
+```
+
+The actual CachyOS release overrides the version code to **3**. The outer archive contains `profile.json`, `prefixPack.txz`, `bin/`, `lib/`, and `share/`. The nested prefix pack is itself an XZ-compressed TAR.
+
+The upstream container creation path was also traced:
+- `WineInfo.fromIdentifier` resolves the Proton runtime directory under `opt/<identifier>`.
+- `ContainerManager.extractContainerPatternFile` first tries the legacy Zstandard container pattern, then extracts `<runtime>/prefixPack.txz` using XZ into the new container directory.
+- After prefix extraction it copies the matching common PE DLLs from the runtime's `lib/wine/x86_64-windows` and `lib/wine/i386-windows` directories into the prefix's system directories.
+- The launcher uses the selected runtime's `bin` directory in `PATH` and launches the x86_64 guest through Box64; the ARM64EC branch is separate and is not selected for this package.
+
+## Required adapter behavior
+
+A compatible importer must parse and validate `profile.json`, require `type=Proton`, `wine.binPath=bin`, `wine.libPath=lib`, and a safe relative `wine.prefixPack` path. It must validate both the outer WCP and nested prefix archive, including path traversal, symlink targets, duplicate entries, special files, and extraction limits. Runtime registration must preserve `versionCode=3` and architecture `x86_64`.
+
+Container creation must use the selected Proton runtime's `prefixPack.txz`, then copy the two matching common DLL sets as upstream does. Launch must use the manifest's bin/lib paths and Proton environment, while retaining Box64 as the x86_64 execution path. Merely extracting WCP into the existing standalone-Wine layout is not compatible.
+
+The WCP asset itself has not been downloaded or parsed in this environment; the manifest shape above is verified from the package-producing build script, and the prefix flow from upstream source. Runtime payload contents and this repository's actual device behavior still require binary and device validation.
+
 ## Implications for this repository
 
 1. Keep the current standalone Wine `.tzst` path unchanged.
