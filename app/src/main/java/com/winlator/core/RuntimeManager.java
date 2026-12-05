@@ -86,7 +86,7 @@ public final class RuntimeManager {
 
         // Package integrity is verified during installation. Avoid hashing a
         // potentially multi-hundred-megabyte archive on every RootFS startup.
-        RuntimeDescriptor descriptor = readDescriptor(metadataFiles[0], false);
+        RuntimeDescriptor descriptor = readDescriptor(metadataFiles[0], false, false);
         if (descriptor == null || descriptor.getType() != RuntimeDescriptor.Type.WINE) {
             return RuntimeDescriptor.builtInWine();
         }
