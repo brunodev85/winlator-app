@@ -47,27 +47,37 @@ public final class ProtonPackageInstaller {
     public static File install(File sourcePackage, String id, String expectedSha256,
                               File runtimeDirectory) throws IOException {
         validateArguments(sourcePackage, id, expectedSha256, runtimeDirectory);
-        if (!runtimeDirectory.exists() && !runtimeDirectory.mkdirs()) {
-            throw new IOException("Unable to create runtime directory");
+        if (!runtimeDirectory.isDirectory() && !runtimeDirectory.mkdirs()) {
+            throw new IOException("Unable to create runtime directory: " + runtimeDirectory.getAbsolutePath());
+        }
+        if (!runtimeDirectory.isDirectory() || FileUtils.isSymlink(runtimeDirectory)) {
+            throw new IOException("Runtime path is not a writable directory: " + runtimeDirectory.getAbsolutePath());
         }
 
         File optDirectory = new File(runtimeDirectory, "opt");
-        if (!optDirectory.exists() && !optDirectory.mkdirs()) {
-            throw new IOException("Unable to create Proton runtime directory");
+        if (!optDirectory.isDirectory() && !optDirectory.mkdirs()) {
+            throw new IOException("Unable to create Proton runtime directory: " + optDirectory.getAbsolutePath());
+        }
+        if (!optDirectory.isDirectory() || FileUtils.isSymlink(optDirectory) || !optDirectory.canWrite()) {
+            throw new IOException("Proton runtime directory is not writable: " + optDirectory.getAbsolutePath());
         }
 
         File destination = new File(optDirectory, id);
-        File staging = new File(optDirectory, ".staging-" + id);
-        File backup = new File(optDirectory, ".backup-" + id);
         if (destination.exists()) throw new IOException("Proton runtime is already installed");
 
         if (!sha256Matches(sourcePackage, expectedSha256)) {
             throw new IOException("WCP SHA-256 checksum mismatch");
         }
 
-        deleteRecursively(staging);
-        deleteRecursively(backup);
-        if (!staging.mkdirs()) throw new IOException("Unable to create Proton staging directory");
+        // Use a unique staging path so an undeletable remnant from a previous
+        // interrupted import cannot block every subsequent installation.
+        String installToken = Long.toHexString(System.nanoTime()) + "-" + Thread.currentThread().getId();
+        File staging = new File(optDirectory, ".staging-" + id + "-" + installToken);
+        File readyDirectory = new File(optDirectory, ".ready-" + id + "-" + installToken);
+        if (!staging.mkdir() || !staging.isDirectory()) {
+            throw new IOException("Unable to create Proton staging directory: " +
+                    staging.getAbsolutePath() + " (parent writable=" + optDirectory.canWrite() + ")");
+        }
 
         try {
             extractXzTarSafely(sourcePackage, staging);
@@ -80,8 +90,7 @@ public final class ProtonPackageInstaller {
 
             File finalStaging = staging;
             if (!runtimeRoot.equals(staging)) {
-                finalStaging = new File(optDirectory, ".ready-" + id);
-                deleteRecursively(finalStaging);
+                finalStaging = readyDirectory;
                 if (!runtimeRoot.renameTo(finalStaging)) {
                     throw new IOException("Unable to prepare Proton runtime directory");
                 }
@@ -96,8 +105,7 @@ public final class ProtonPackageInstaller {
         }
         catch (IOException | RuntimeException e) {
             deleteRecursively(staging);
-            deleteRecursively(new File(optDirectory, ".ready-" + id));
-            deleteRecursively(backup);
+            deleteRecursively(readyDirectory);
             throw e;
         }
     }
