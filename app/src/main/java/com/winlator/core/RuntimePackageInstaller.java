@@ -23,6 +23,90 @@ import java.util.Set;
 public final class RuntimePackageInstaller {
     private RuntimePackageInstaller() {}
 
+    /**
+     * Imports a user-selected standalone Wine archive and creates its metadata.
+     * The source file is copied into the runtime directory for future discovery.
+     */
+    public static File importPackage(File sourcePackage, String id, String displayName,
+                                     File runtimeDirectory) throws IOException {
+        if (sourcePackage == null || !sourcePackage.isFile() || runtimeDirectory == null) {
+            throw new IllegalArgumentException("A runtime package and destination are required");
+        }
+        if (!runtimeDirectory.exists() && !runtimeDirectory.mkdirs()) {
+            throw new IOException("Unable to create runtime directory");
+        }
+        if (id == null || !id.matches("[a-z0-9][a-z0-9._-]{0,63}") || "builtin-wine".equals(id)) {
+            throw new IOException("Invalid runtime identifier");
+        }
+        if (new File(runtimeDirectory, id).exists() ||
+                new File(runtimeDirectory, id + ".runtime.properties").exists()) {
+            throw new IOException("A runtime with this identifier is already installed");
+        }
+
+        String packageName = id + ".tzst";
+        File packageFile = new File(runtimeDirectory, packageName);
+        File packageTemp = new File(runtimeDirectory, "." + packageName + ".importing");
+        File metadataFile = new File(runtimeDirectory, id + ".runtime.properties");
+        File metadataTemp = new File(runtimeDirectory, "." + id + ".runtime.properties.tmp");
+        File installed = null;
+        try {
+            copyFile(sourcePackage, packageTemp);
+            if (!packageTemp.renameTo(packageFile)) throw new IOException("Unable to store runtime package");
+
+            String checksum = calculateSha256(packageFile);
+            RuntimeDescriptor descriptor = new RuntimeDescriptor(id, displayName,
+                    RuntimeDescriptor.Type.WINE, RuntimeDescriptor.X86_64,
+                    packageName, checksum, false);
+            installed = install(descriptor, runtimeDirectory);
+
+            java.util.Properties properties = new java.util.Properties();
+            properties.setProperty("id", descriptor.getId());
+            properties.setProperty("name", descriptor.getDisplayName());
+            properties.setProperty("type", "WINE");
+            properties.setProperty("architecture", RuntimeDescriptor.X86_64);
+            properties.setProperty("package", descriptor.getPackageFileName());
+            properties.setProperty("sha256", descriptor.getSha256());
+            try (FileOutputStream output = new FileOutputStream(metadataTemp)) {
+                properties.store(output, "Winlator standalone Wine runtime");
+                output.getFD().sync();
+            }
+            if (!metadataTemp.renameTo(metadataFile)) throw new IOException("Unable to save runtime metadata");
+            return installed;
+        }
+        catch (IOException | RuntimeException e) {
+            if (installed != null) deleteRecursively(installed);
+            packageTemp.delete();
+            metadataTemp.delete();
+            if (!metadataFile.exists()) packageFile.delete();
+            throw e;
+        }
+    }
+
+    private static void copyFile(File source, File destination) throws IOException {
+        try (InputStream input = new FileInputStream(source);
+             FileOutputStream output = new FileOutputStream(destination)) {
+            byte[] buffer = new byte[32768];
+            int count;
+            while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+            output.getFD().sync();
+        }
+    }
+
+    private static String calculateSha256(File file) throws IOException {
+        try (InputStream input = new FileInputStream(file)) {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] buffer = new byte[32768];
+            int count;
+            while ((count = input.read(buffer)) != -1) digest.update(buffer, 0, count);
+            StringBuilder value = new StringBuilder(64);
+            for (byte item : digest.digest()) value.append(String.format("%02x", item & 0xff));
+            return value.toString();
+        }
+        catch (java.security.NoSuchAlgorithmException e) {
+            throw new IOException("SHA-256 is unavailable", e);
+        }
+    }
+
     public static File install(RuntimeDescriptor descriptor, File runtimeDirectory) throws IOException {
         if (descriptor == null || runtimeDirectory == null) {
             throw new IllegalArgumentException("Runtime descriptor and directory are required");

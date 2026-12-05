@@ -4,11 +4,13 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.DocumentsContract;
+import android.provider.OpenableColumns;
 import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.SubMenu;
@@ -55,6 +57,7 @@ import com.winlator.core.WineRegistryEditor;
 import com.winlator.core.WineThemeManager;
 import com.winlator.core.WineUtils;
 import com.winlator.core.RuntimeDescriptor;
+import com.winlator.core.RuntimePackageInstaller;
 import com.winlator.widget.CPUListView;
 import com.winlator.widget.ColorPickerView;
 import com.winlator.widget.EnvVarsView;
@@ -68,9 +71,14 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.Executors;
 
 public class ContainerDetailFragment extends Fragment {
     private ContainerManager manager;
@@ -96,6 +104,10 @@ public class ContainerDetailFragment extends Fragment {
 
     @Override
     public void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
+        if (requestCode == 3 && resultCode == Activity.RESULT_OK && data != null && data.getData() != null) {
+            importRuntimePackage(data.getData());
+            return;
+        }
         if (requestCode == MainActivity.OPEN_DIRECTORY_REQUEST_CODE && resultCode == Activity.RESULT_OK) {
             if (data != null) {
                 String path = FileUtils.getFilePathFromUri(data.getData());
@@ -103,6 +115,92 @@ public class ContainerDetailFragment extends Fragment {
             }
             openDirectoryCallback = null;
         }
+    }
+
+    private void selectRuntimePackage() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        startActivityForResult(intent, 3);
+    }
+
+    private void importRuntimePackage(Uri uri) {
+        final Context context = getContext();
+        if (context == null) return;
+        String displayName = getDisplayName(uri);
+        if (displayName == null || !displayName.toLowerCase(Locale.ROOT).endsWith(".tzst")) {
+            AppUtils.showToast(context, "Select a .tzst Wine runtime package");
+            return;
+        }
+
+        String baseName = displayName.substring(0, displayName.length() - 5);
+        String id = baseName.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9._-]+", "-")
+                .replaceAll("^[^a-z0-9]+", "");
+        if (id.isEmpty()) id = "wine-runtime";
+        if (id.length() > 64) id = id.substring(0, 64);
+        if ("builtin-wine".equals(id)) id = "external-wine";
+        final String runtimeId = id;
+        final String runtimeName = "Wine " + baseName.replace('_', ' ').trim();
+
+        preloaderDialog.show(R.string.preparing_installation);
+        Executors.newSingleThreadExecutor().execute(() -> {
+            File temporaryPackage = null;
+            String error = null;
+            try {
+                temporaryPackage = File.createTempFile("wine-runtime-", ".tzst", context.getCacheDir());
+                try (InputStream input = context.getContentResolver().openInputStream(uri);
+                     FileOutputStream output = new FileOutputStream(temporaryPackage)) {
+                    if (input == null) throw new IOException("Unable to open selected package");
+                    byte[] buffer = new byte[32768];
+                    int count;
+                    while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                    output.getFD().sync();
+                }
+                File runtimeDirectory = new File(RootFS.find(context).getInstalledWineDir(), "runtimes");
+                RuntimePackageInstaller.importPackage(temporaryPackage, runtimeId, runtimeName, runtimeDirectory);
+            }
+            catch (Exception e) {
+                error = e.getMessage() != null ? e.getMessage() : "Runtime import failed";
+            }
+            finally {
+                if (temporaryPackage != null) temporaryPackage.delete();
+            }
+
+            final String importError = error;
+            Activity activity = getActivity();
+            if (activity != null) activity.runOnUiThread(() -> {
+                preloaderDialog.close();
+                if (importError != null) {
+                    AppUtils.showToast(context, importError);
+                    return;
+                }
+                AppUtils.showToast(context, "Wine runtime installed");
+                ArrayList<RuntimeDescriptor> refreshed = manager.getRuntimeManager().getLaunchableRuntimes();
+                runtimeDescriptors.clear();
+                runtimeDescriptors.addAll(refreshed);
+                runtimeNames.clear();
+                for (RuntimeDescriptor descriptor : runtimeDescriptors) runtimeNames.add(descriptor.getDisplayName());
+                runtimeAdapter.notifyDataSetChanged();
+                for (int i = 0; i < runtimeDescriptors.size(); i++) {
+                    if (runtimeId.equals(runtimeDescriptors.get(i).getId())) {
+                        sRuntime.setSelection(i);
+                        break;
+                    }
+                }
+            });
+        });
+    }
+
+    private String getDisplayName(Uri uri) {
+        try (Cursor cursor = getContext().getContentResolver().query(uri,
+                new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                int index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                if (index >= 0) return cursor.getString(index);
+            }
+        }
+        catch (Exception e) {}
+        return uri.getLastPathSegment();
     }
 
     @Override
@@ -149,8 +247,10 @@ public class ContainerDetailFragment extends Fragment {
             }
         }
         final Spinner sRuntime = view.findViewById(R.id.SRuntime);
-        sRuntime.setAdapter(new ArrayAdapter<>(context, android.R.layout.simple_spinner_dropdown_item, runtimeNames));
+        final ArrayAdapter<String> runtimeAdapter = new ArrayAdapter<>(context, android.R.layout.simple_spinner_dropdown_item, runtimeNames);
+        sRuntime.setAdapter(runtimeAdapter);
         sRuntime.setSelection(selectedRuntimePosition);
+        view.findViewById(R.id.BTImportRuntime).setOnClickListener((v) -> selectRuntimePackage());
         TextView runtimeStatus = view.findViewById(R.id.TVRuntimeStatus);
         if (isEditMode() && !currentRuntimeAvailable) {
             runtimeStatus.setText("The saved Wine runtime is unavailable or invalid. This container will fall back to built-in Wine; reinstall the matching runtime to restore the intended runtime.");
