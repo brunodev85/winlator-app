@@ -54,6 +54,7 @@ import com.winlator.core.WineInstaller;
 import com.winlator.core.WineRegistryEditor;
 import com.winlator.core.WineThemeManager;
 import com.winlator.core.WineUtils;
+import com.winlator.core.RuntimeDescriptor;
 import com.winlator.widget.CPUListView;
 import com.winlator.widget.ColorPickerView;
 import com.winlator.widget.EnvVarsView;
@@ -133,6 +134,19 @@ public class ContainerDetailFragment extends Fragment {
         final ArrayList<WineInfo> wineInfos = WineInstaller.getInstalledWineInfos(context);
         final Spinner sWineVersion = view.findViewById(R.id.SWineVersion);
         if (wineInfos.size() > 1) loadWineVersionSpinner(view, sWineVersion, wineInfos);
+
+        final ArrayList<RuntimeDescriptor> runtimeDescriptors = manager.getRuntimeManager().getLaunchableRuntimes();
+        final ArrayList<String> runtimeNames = new ArrayList<>();
+        int selectedRuntimePosition = 0;
+        String currentRuntimeId = isEditMode() ? container.getRuntimeId() : "builtin-wine";
+        for (int i = 0; i < runtimeDescriptors.size(); i++) {
+            RuntimeDescriptor descriptor = runtimeDescriptors.get(i);
+            runtimeNames.add(descriptor.getDisplayName());
+            if (descriptor.getId().equals(currentRuntimeId)) selectedRuntimePosition = i;
+        }
+        final Spinner sRuntime = view.findViewById(R.id.SRuntime);
+        sRuntime.setAdapter(new ArrayAdapter<>(context, android.R.layout.simple_spinner_dropdown_item, runtimeNames));
+        sRuntime.setSelection(selectedRuntimePosition);
 
         loadScreenSizeSpinner(view, isEditMode() ? container.getScreenSize() : Container.DEFAULT_SCREEN_SIZE);
 
@@ -219,6 +233,7 @@ public class ContainerDetailFragment extends Fragment {
                     container.setStartupSelection(startupSelection);
                     container.setBox64Preset(box64Preset);
                     container.setDesktopTheme(desktopTheme);
+                    container.setRuntimeId(runtimeDescriptors.get(sRuntime.getSelectedItemPosition()).getId());
                     container.saveData();
 
                     saveWineRegistryKeys(view);
@@ -247,6 +262,7 @@ public class ContainerDetailFragment extends Fragment {
                     data.put("startupSelection", startupSelection);
                     data.put("box64Preset", box64Preset);
                     data.put("desktopTheme", desktopTheme);
+                    data.put("runtimeId", runtimeDescriptors.get(sRuntime.getSelectedItemPosition()).getId());
 
                     if (wineInfos.size() > 1) {
                         data.put("wineVersion", wineInfos.get(sWineVersion.getSelectedItemPosition()).identifier());
