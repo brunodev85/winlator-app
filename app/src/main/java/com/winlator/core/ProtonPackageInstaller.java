@@ -30,7 +30,9 @@ public final class ProtonPackageInstaller {
     private static final String PROFILE_FILE = "profile.json";
     private static final String PREFIX_PACK = "prefixPack.txz";
     private static final long MAX_PROFILE_SIZE = 1024 * 1024;
-    private static final int BUFFER_SIZE = 32768;\n    private static final int MAX_ARCHIVE_ENTRIES = 250000;\n    private static final long MAX_UNPACKED_BYTES = 2L * 1024 * 1024 * 1024;
+    private static final int BUFFER_SIZE = 32768;
+    private static final int MAX_ARCHIVE_ENTRIES = 250000;
+    private static final long MAX_UNPACKED_BYTES = 2L * 1024 * 1024 * 1024;
 
     private ProtonPackageInstaller() {}
 
