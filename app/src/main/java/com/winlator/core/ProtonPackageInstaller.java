@@ -420,6 +420,12 @@ public final class ProtonPackageInstaller {
     }
 
     static void validateRelativeLink(String name, String target) throws IOException {
+        // Wine prefixes conventionally map Z: to the runtime-visible filesystem root.
+        // Permit only this exact link; arbitrary absolute links remain rejected.
+        String normalizedName = name == null ? "" : name.replace('\\\\', '/');
+        if (".wine/dosdevices/z:".equals(normalizedName) && "/".equals(target)) {
+            return;
+        }
         if (target == null || target.isEmpty() || target.startsWith("/") ||
                 target.matches("^[A-Za-z]:.*") || target.indexOf((char) 0) >= 0) {
             throw new IOException("Invalid WCP symbolic link: entry=" + name + ", target=" + target);
