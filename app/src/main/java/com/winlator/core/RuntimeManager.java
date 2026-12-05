@@ -82,10 +82,27 @@ public final class RuntimeManager {
         if (runtimeId == null || runtimeId.trim().isEmpty() || "builtin-wine".equals(runtimeId)) {
             return RuntimeDescriptor.builtInWine();
         }
-        for (RuntimeDescriptor descriptor : getAvailableRuntimes()) {
-            if (runtimeId.equals(descriptor.getId())) return descriptor;
+        File[] metadataFiles = runtimeDirectory.listFiles((dir, name) ->
+                name.equals(runtimeId + ".runtime.properties"));
+        if (metadataFiles == null || metadataFiles.length != 1) return RuntimeDescriptor.builtInWine();
+
+        // Package integrity is verified during installation. Avoid hashing a
+        // potentially multi-hundred-megabyte archive on every RootFS startup.
+        RuntimeDescriptor descriptor = readDescriptor(metadataFiles[0], false);
+        if (descriptor == null || descriptor.getType() != RuntimeDescriptor.Type.WINE) {
+            return RuntimeDescriptor.builtInWine();
         }
-        return RuntimeDescriptor.builtInWine();
+
+        File installed = new File(runtimeDirectory, descriptor.getId());
+        File wine = new File(installed, "bin/wine");
+        File wine64 = new File(installed, "bin/wine64");
+        File executable = wine64.isFile() ? wine64 : wine;
+        File prefixTemplate = new File(installed, "container-pattern.tzst");
+        if (!executable.isFile() || !ElfHelper.is64Bit(executable) ||
+                !prefixTemplate.isFile() || prefixTemplate.length() == 0) {
+            return RuntimeDescriptor.builtInWine();
+        }
+        return descriptor;
     }
 
     private RuntimeDescriptor readDescriptor(File metadataFile, boolean verifyChecksum) {
