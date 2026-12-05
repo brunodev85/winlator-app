@@ -66,6 +66,7 @@ import com.winlator.widget.ImagePickerView;
 import com.winlator.widget.SeekBar;
 import com.winlator.win32.MSLogFont;
 import com.winlator.win32.WinVersions;
+import com.winlator.xenvironment.RootFS;
 
 import org.json.JSONException;
 import org.json.JSONObject;
