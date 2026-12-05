@@ -38,6 +38,13 @@ public class ProtonPackageInstallerTest {
     }
 
     @Test
+    public void acceptsOnlyStandardWineZDriveRootSymlink() throws Exception {
+        ProtonPackageInstaller.validateRelativeLink(".wine/dosdevices/z:", "/");
+        assertInvalidLink(".wine/dosdevices/c:", "/");
+        assertInvalidLink("bin/wine", "/");
+    }
+
+    @Test
     public void rejectsSymlinkTargetsOutsideRuntime() throws Exception {
         assertInvalidLink("bin/wine", "../../outside");
         assertInvalidLink("link", "../outside");
