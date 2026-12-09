@@ -26,6 +26,11 @@ void GLBuffer_bind(GLenum target, GLuint id) {
     if (target != GL_PIXEL_UNPACK_BUFFER) glBindBuffer(target, id);
 }
 
+int GLBuffer_getSize(GLuint id) {
+    GLBuffer* buffer = SparseArray_get(currentRenderer->clientState.buffers, id);
+    return buffer ? buffer->size : 0;
+}
+
 static void unmapBuffer(GLBuffer* buffer) {
     if (buffer->mappedData) {
         munmap(buffer->mappedData, buffer->size);

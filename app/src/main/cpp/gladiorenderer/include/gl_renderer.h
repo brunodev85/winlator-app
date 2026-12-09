@@ -12,6 +12,7 @@
 #include "gl_buffer.h"
 #include "gl_client_state.h"
 #include "gl_query.h"
+#include "gl_color_swap.h"
 
 #define MODEL_VIEW_MATRIX_INDEX 0
 #define PROJECTION_MATRIX_INDEX 1
