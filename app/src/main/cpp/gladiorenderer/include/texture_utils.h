@@ -228,9 +228,10 @@ static inline void convertTexImageFormat(uint32_t target, int* internalformat, u
         }
     }
 
-    if (isCompressedFormat(*internalformat) && imageSize == 0) {
-        *internalformat = GL_BGRA;
-        *format = GL_BGRA;
+    if (isCompressedFormat(*internalformat)) {
+        if (*internalformat == GL_COMPRESSED_RGB_S3TC_DXT1_EXT) glTexParameteri(target, GL_TEXTURE_SWIZZLE_A, GL_ONE);
+        *internalformat = GL_RGBA8;
+        *format = GL_RGBA;
     }
     if (*type == GL_UNSIGNED_INT_8_8_8_8 || *type == GL_UNSIGNED_INT_8_8_8_8_REV) {
         *type = GL_UNSIGNED_BYTE;
