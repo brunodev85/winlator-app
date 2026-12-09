@@ -164,10 +164,13 @@ typedef struct GLRenderer {
     uint32_t frameCount;
 
     PixelReadCache* pixelReadCache;
+    ShaderMaterial* activeMaterial;
+
+    GLColorSwap* colorSwap;
 } GLRenderer;
 
 extern void GLRenderer_initOnEGLContext(GLRenderer* renderer);
-extern bool GLRenderer_useARBProgram(GLRenderer* renderer, bool fullUpdate);
+extern void GLRenderer_useARBProgram(GLRenderer* renderer);
 extern void GLRenderer_drawImmediate(GLRenderer* renderer);
 extern void GLRenderer_beginImmediate(GLRenderer* renderer, GLenum mode);
 extern void GLRenderer_endImmediate(GLRenderer* renderer);
@@ -176,9 +179,6 @@ extern float* GLRenderer_getCurrentMatrix(GLRenderer* renderer);
 extern void GLRenderer_pushMatrix(GLRenderer* renderer);
 extern void GLRenderer_popMatrix(GLRenderer* renderer);
 extern void GLRenderer_addVertex(GLRenderer* renderer, GLfloat x, GLfloat y, GLfloat z, GLfloat w);
-extern void GLRenderer_setCurrentAttrib(GLRenderer* renderer, int arrayIdx, const float* newValue);
-extern void GLRenderer_prepareBatchArrays(GLRenderer* renderer, int addedVertices);
-extern void GLRenderer_reserveBatchVertices(GLRenderer* renderer, int addedVertices);
 extern void GLRenderer_addArrayElement(GLRenderer* renderer, int index);
 extern void GLRenderer_setCapabilityState(GLRenderer* renderer, GLenum cap, bool state, int index);
 extern void GLRenderer_setMaterialParams(GLRenderer* renderer, GLenum face, GLenum pname, void* params);

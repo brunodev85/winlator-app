@@ -27,7 +27,6 @@ typedef struct ARBProgram {
     char* asmSource;
     char samplerTypes[MAX_TEXTURES];
     ArrayList variables;
-    ShaderMaterial* material;
     uint8_t numTextures;
 } ARBProgram;
 

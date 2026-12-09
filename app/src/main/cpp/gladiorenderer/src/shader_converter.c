@@ -1953,12 +1953,10 @@ void ShaderConverter_updateBoundProgram() {
     if (clientState->program) {
         ShaderProgram* program = clientState->program;
 
-        if (program->hasBuiltinColor && program->location.attributes[COLOR_ARRAY_INDEX] != -1) {
-            GLVertexAttrib* colorAttrib = &clientState->vao->attribs[COLOR_ARRAY_INDEX];
-            if (!colorAttrib->state && !colorAttrib->boundArrayBuffer) {
-                GLRenderer_disableVertexAttribute(currentRenderer, program->location.attributes[COLOR_ARRAY_INDEX]);
-                glVertexAttrib4fv(program->location.attributes[COLOR_ARRAY_INDEX], currentRenderer->state.color);
-            }
+        if (program->hasBuiltinColor && program->location.attributes[COLOR_ARRAY_INDEX] != -1 &&
+                                        !clientState->vao->attribs[COLOR_ARRAY_INDEX].enabled) {
+            GLRenderer_disableVertexAttribute(currentRenderer, program->location.attributes[COLOR_ARRAY_INDEX]);
+            glVertexAttrib4fv(program->location.attributes[COLOR_ARRAY_INDEX], currentRenderer->state.color);
         }
 
         if (program->hasBuiltinUniforms) {
@@ -1998,7 +1996,7 @@ void ShaderConverter_updateBoundProgram() {
             }
         }
     }
-    else GLRenderer_useARBProgram(currentRenderer, true);
+    else GLRenderer_useARBProgram(currentRenderer);
 }
 
 void ShaderConverter_onDestroy(GLClientState* clientState) {
