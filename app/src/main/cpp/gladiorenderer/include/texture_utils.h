@@ -3,6 +3,7 @@
 
 #ifdef __ANDROID__
 #include <GLES2/gl2.h>
+#include "color_utils.h"
 #endif
 
 #include "gl_enums.h"
@@ -230,8 +231,11 @@ static inline void convertTexImageFormat(uint32_t target, int* internalformat, u
 
     if (isCompressedFormat(*internalformat)) {
         if (*internalformat == GL_COMPRESSED_RGB_S3TC_DXT1_EXT) glTexParameteri(target, GL_TEXTURE_SWIZZLE_A, GL_ONE);
-        *internalformat = GL_RGBA8;
-        *format = GL_RGBA;
+        if (imageSize == 0) {
+            *internalformat = GL_BGRA;
+            *format = GL_BGRA;
+        }
+        else *internalformat = GL_RGBA8;
     }
     if (*type == GL_UNSIGNED_INT_8_8_8_8 || *type == GL_UNSIGNED_INT_8_8_8_8_REV) {
         *type = GL_UNSIGNED_BYTE;
@@ -290,14 +294,7 @@ static inline void convertTexImageFormat(uint32_t target, int* internalformat, u
 
                 if (imageSize > 0) {
                     GLushort* pixels = *imageData;
-                    for (int i = 0; i < imageSize / sizeof(GLushort); i++) {
-                        GLushort pixel = pixels[i];
-                        GLushort r = pixel & 0x1f;
-                        GLushort g = (pixel >> 5) & 0x1f;
-                        GLushort b = (pixel >> 10) & 0x1f;
-                        GLushort a = (pixel >> 15) & 0x01;
-                        pixels[i] = (a & 0x01) | ((r & 0x1f) << 1) | ((g & 0x1f) << 6) | ((b & 0x1f) << 11);
-                    }
+                    for (int i = 0; i < imageSize / sizeof(GLushort); i++) pixels[i] = swizzle_A1RGB5_to_RGB5A1(pixels[i]);
                 }
             }
             else if (*type == GL_UNSIGNED_SHORT_4_4_4_4_REV) {
@@ -307,14 +304,7 @@ static inline void convertTexImageFormat(uint32_t target, int* internalformat, u
 
                 if (imageSize > 0) {
                     GLushort* pixels = *imageData;
-                    for (int i = 0; i < imageSize / sizeof(GLushort); i++) {
-                        GLushort pixel = pixels[i];
-                        GLushort r = pixel & 0x0f;
-                        GLushort g = (pixel >> 4) & 0x0f;
-                        GLushort b = (pixel >> 8) & 0x0f;
-                        GLushort a = (pixel >> 12) & 0x0f;
-                        pixels[i] = ((b & 0x0f) << 12) | ((g & 0x0f) << 8) | ((r & 0x0f) << 4) | (a & 0x0f);
-                    }
+                    for (int i = 0; i < imageSize / sizeof(GLushort); i++) pixels[i] = swizzle_ARGB4_to_RGBA4(pixels[i]);
                 }
             }
             break;

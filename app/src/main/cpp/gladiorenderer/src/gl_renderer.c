@@ -1378,8 +1378,6 @@ void GLRenderer_resetFrameCount(GLRenderer* renderer) {
 void GLRenderer_readPixels(GLRenderer* renderer, GLint x, GLint y, GLsizei width, GLsizei height, GLenum format, GLenum type, void* pixels) {
     int srcDataSize = width * height * 4;
     GLuint framebuffer = renderer->clientState.framebuffer[indexOfGLTarget(GL_READ_FRAMEBUFFER)];
-    // with a pixel pack buffer bound, pixels is an offset into that buffer and not a pointer,
-    // so the read cache can neither be filled from it nor copied into it
     GLBuffer* pixelPackBuffer = GLBuffer_getBound(GL_PIXEL_PACK_BUFFER);
     PixelReadCache* pixelReadCache = renderer->pixelReadCache;
     if (pixelReadCache && !pixelPackBuffer && x == 0 && y == 0 &&
@@ -1392,7 +1390,7 @@ void GLRenderer_readPixels(GLRenderer* renderer, GLint x, GLint y, GLsizei width
         return;
     }
 
-    bool convert = format != GL_RGBA && format != GL_BGRA;
+    bool convert = (format != GL_RGBA && format != GL_BGRA) || (type != GL_UNSIGNED_BYTE);
     if (pixelPackBuffer && convert) glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
 
     char* srcData = convert ? malloc(srcDataSize) : pixels;
@@ -1414,7 +1412,9 @@ void GLRenderer_readPixels(GLRenderer* renderer, GLint x, GLint y, GLsizei width
         type == GL_UNSIGNED_BYTE ||
         type == GL_UNSIGNED_INT_8_8_8_8 ||
         type == GL_UNSIGNED_INT_8_8_8_8_REV ||
-        type == GL_UNSIGNED_SHORT_5_6_5) {
+        type == GL_UNSIGNED_SHORT_5_6_5 ||
+        type == GL_UNSIGNED_SHORT_5_5_5_1 ||
+        type == GL_UNSIGNED_SHORT_1_5_5_5_REV) {
         char* dstData = pixelPackBuffer ? pixelPackBuffer->mappedData : pixels;
 
         switch (format) {
@@ -1426,13 +1426,8 @@ void GLRenderer_readPixels(GLRenderer* renderer, GLint x, GLint y, GLsizei width
                 break;
             case GL_RGB:
                 if (type == GL_UNSIGNED_SHORT_5_6_5) {
-                    for (int i = 0, j = 0; i < srcDataSize; i += 4, j += 2) {
-                        uint8_t r = srcData[i+0];
-                        uint8_t g = srcData[i+1];
-                        uint8_t b = srcData[i+2];
-
-                        dstData[j+0] = ((g & 0x1c) << 3) | (b >> 3);
-                        dstData[j+1] = (r & 0xf8) | (g >> 5);
+                    for (int i = 0, j = 0; i < srcDataSize; i += 4, j++) {
+                        ((GLushort*)dstData)[j] = pack_RGB8_to_RGB565(srcData[i+0], srcData[i+1], srcData[i+2]);
                     }
                 }
                 else {
@@ -1451,13 +1446,19 @@ void GLRenderer_readPixels(GLRenderer* renderer, GLint x, GLint y, GLsizei width
                 }
                 break;
             case GL_BGRA:
-                // dstData and srcData are the same buffer here, so keep red before overwriting it
-                for (int i = 0; i < srcDataSize; i += 4) {
-                    char red = srcData[i+0];
-                    dstData[i+0] = srcData[i+2];
-                    dstData[i+1] = srcData[i+1];
-                    dstData[i+2] = red;
-                    dstData[i+3] = srcData[i+3];
+                if (type == GL_UNSIGNED_SHORT_1_5_5_5_REV || type == GL_UNSIGNED_SHORT_5_5_5_1) {
+                    for (int i = 0, j = 0; i < srcDataSize; i += 4, j++) {
+                        ((GLushort*)dstData)[j] = pack_RGBA8_to_A1RGB5(srcData[i+0], srcData[i+1], srcData[i+2], srcData[i+3]);
+                    }
+                }
+                else {
+                    for (int i = 0; i < srcDataSize; i += 4) {
+                        char red = srcData[i+0];
+                        dstData[i+0] = srcData[i+2];
+                        dstData[i+1] = srcData[i+1];
+                        dstData[i+2] = red;
+                        dstData[i+3] = srcData[i+3];
+                    }
                 }
                 break;
             case GL_RGBA:
@@ -1469,7 +1470,6 @@ void GLRenderer_readPixels(GLRenderer* renderer, GLint x, GLint y, GLsizei width
     }
     else println("gladio:readPixels: unimplemented type %x", type);
 
-    // cache the pixels as the client got them, in the requested format
     if (cacheResult) {
         if (!pixelReadCache) renderer->pixelReadCache = pixelReadCache = calloc(1, sizeof(PixelReadCache));
         if (srcDataSize != pixelReadCache->dataSize) {
