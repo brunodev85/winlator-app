@@ -30,6 +30,7 @@ static bool isExternalMemoryHandleTypeSupported(VkPhysicalDevice physicalDevice,
 }
 
 static void setupExposedDeviceExtensions(VkContext* context) {
+#define COMMON_DISABLED_EXTENSIONS "VK_EXT_hdr_metadata", "VK_EXT_swapchain_maintenance1", "VK_EXT_graphics_pipeline_library"
     ArrayList_free(context->disabledDeviceExtensions, true);
     context->disabledDeviceExtensions = NULL;
 
@@ -37,17 +38,16 @@ static void setupExposedDeviceExtensions(VkContext* context) {
         bool isMaliDevice = context->driverID == VK_DRIVER_ID_ARM_PROPRIETARY;
         bool isXclipseDevice = context->driverID == VK_DRIVER_ID_SAMSUNG_PROPRIETARY;
         bool isAdrenoDevice = context->driverID == VK_DRIVER_ID_QUALCOMM_PROPRIETARY;
-
         if ((isMaliDevice || isXclipseDevice) && context->engineVersion < MAKE_ENGINE_VERSION(2, 0, 0)) {
-            const char* disabledDeviceExtensions[] = {"VK_EXT_extended_dynamic_state", "VK_EXT_extended_dynamic_state2", "VK_EXT_extended_dynamic_state3", "VK_EXT_hdr_metadata", "VK_EXT_swapchain_maintenance1"};
+            const char* disabledDeviceExtensions[] = {"VK_EXT_extended_dynamic_state", "VK_EXT_extended_dynamic_state2", "VK_EXT_extended_dynamic_state3", COMMON_DISABLED_EXTENSIONS};
             context->disabledDeviceExtensions = ArrayList_fromStrings(disabledDeviceExtensions, ARRAY_SIZE(disabledDeviceExtensions));
         }
         else if (isAdrenoDevice) {
-            const char* disabledDeviceExtensions[] = {"VK_KHR_shader_float_controls", "VK_EXT_hdr_metadata", "VK_EXT_swapchain_maintenance1"};
+            const char* disabledDeviceExtensions[] = {"VK_KHR_shader_float_controls", COMMON_DISABLED_EXTENSIONS};
             context->disabledDeviceExtensions = ArrayList_fromStrings(disabledDeviceExtensions, ARRAY_SIZE(disabledDeviceExtensions));
         }
         else {
-            const char* disabledDeviceExtensions[] = {"VK_EXT_hdr_metadata", "VK_EXT_swapchain_maintenance1"};
+            const char* disabledDeviceExtensions[] = {COMMON_DISABLED_EXTENSIONS};
             context->disabledDeviceExtensions = ArrayList_fromStrings(disabledDeviceExtensions, ARRAY_SIZE(disabledDeviceExtensions));
         }
     }
@@ -57,6 +57,7 @@ static void setupExposedDeviceExtensions(VkContext* context) {
         ArrayList_free(context->exposedDeviceExtensions, true);
         context->exposedDeviceExtensions = ArrayList_fromStrings(globalExposedDeviceExtensions, ARRAY_SIZE(globalExposedDeviceExtensions));
     }
+#undef COMMON_DISABLED_EXTENSIONS
 }
 
 void initVulkanInstance(VkContext* context, VkInstance instance, const VkApplicationInfo* applicationInfo) {
