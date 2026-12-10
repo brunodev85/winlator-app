@@ -258,7 +258,7 @@ void GLRenderer_useARBProgram(GLRenderer* renderer) {
     if (!vertexProgram && !fragmentProgram) {
         for (int i = 0; i < MAX_TEXTURES; i++) if (renderer->state.enabledTextures[i]) numTextures = i+1;
     }
-    else numTextures = MAX(vertexProgram->numTextures, fragmentProgram->numTextures);
+    else numTextures = MAX(vertexProgram ? vertexProgram->numTextures : 0, fragmentProgram ? fragmentProgram->numTextures : 0);
 
     MaterialOptions options = {false, renderer->state.alphaTest.enabled, false, false, true, numTextures, vertexProgram, fragmentProgram};
     ShaderMaterial* material = setCurrentMaterial(renderer, &options);
