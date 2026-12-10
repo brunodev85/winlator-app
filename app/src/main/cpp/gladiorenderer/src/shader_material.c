@@ -235,9 +235,9 @@ static const char* getVertexShaderBody() {
         "#endif\n"
 
         "#if GD_TRANSFORM_VERTEX\n"
-            "gl_Position = gd_ProjectionMatrix * position;\n"
+            "gl_Position = gd_ModelViewProjectionMatrix * gd_Vertex;\n"
         "#else\n"
-            "gl_Position = position;\n"
+            "gl_Position = gd_Vertex;\n"
         "#endif\n"
 
             "if (gd_Point.size > 0.0) gl_PointSize = clamp(gd_Point.size * getPointSizeAttenuation(gd_Point, position.xyz), gd_Point.sizeMin, gd_Point.sizeMax);\n"
@@ -680,8 +680,14 @@ void ShaderMaterial_updateUniforms(ShaderMaterial* material, GLRenderer* rendere
     if (options->transformVertex) {
         float* modelViewMatrix = GLRenderer_getMatrixFromStack(renderer, MODEL_VIEW_MATRIX_INDEX);
         float* projectionMatrix = GLRenderer_getMatrixFromStack(renderer, PROJECTION_MATRIX_INDEX);
-        glUniformMatrix4fv(material->location.modelViewMatrix, 1, GL_FALSE, modelViewMatrix);
-        glUniformMatrix4fv(material->location.projectionMatrix, 1, GL_FALSE, projectionMatrix);
+
+        if (material->location.modelViewMatrix != -1) {
+            glUniformMatrix4fv(material->location.modelViewMatrix, 1, GL_FALSE, modelViewMatrix);
+        }
+
+        if (material->location.projectionMatrix != -1) {
+            glUniformMatrix4fv(material->location.projectionMatrix, 1, GL_FALSE, projectionMatrix);
+        }
 
         if (material->location.modelViewProjectionMatrix != -1) {
             float matrix[16];
