@@ -119,13 +119,14 @@ public class ContentDialog extends Dialog {
     }
 
     public void setMessage(String message, int iconResId) {
+        LinearLayout messageBox = findViewById(R.id.LLMessageBox);
         TextView tvMessage = findViewById(R.id.TVMessage);
         ImageView imageView = findViewById(R.id.IVMessageIcon);
         imageView.setVisibility(View.GONE);
 
         if (message != null && !message.isEmpty()) {
             tvMessage.setText(message);
-            tvMessage.setVisibility(View.VISIBLE);
+            messageBox.setVisibility(View.VISIBLE);
 
             if (iconResId > 0) {
                 imageView.setImageResource(iconResId);
@@ -134,7 +135,7 @@ public class ContentDialog extends Dialog {
         }
         else {
             tvMessage.setText("");
-            tvMessage.setVisibility(View.GONE);
+            messageBox.setVisibility(View.GONE);
         }
     }
 

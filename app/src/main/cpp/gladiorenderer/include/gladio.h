@@ -301,4 +301,35 @@ static inline uint8_t indexOfGLTarget(GLenum target) {
     }
 }
 
+static inline void getDrawIndicesRange(const void* indices, GLsizei count, GLenum indexType, GLint basevertex, GLuint* range) {
+    range[0] = INT32_MAX;
+    range[1] = 0;
+    switch (indexType) {
+        case GL_UNSIGNED_BYTE: {
+            const GLubyte* values = indices;
+            for (int i = 0; i < count; i++) {
+                range[0] = MIN(values[i] + basevertex, range[0]);
+                range[1] = MAX(values[i] + basevertex, range[1]);
+            }
+            break;
+        }
+        case GL_UNSIGNED_SHORT: {
+            const GLushort* values = indices;
+            for (int i = 0; i < count; i++) {
+                range[0] = MIN(values[i] + basevertex, range[0]);
+                range[1] = MAX(values[i] + basevertex, range[1]);
+            }
+            break;
+        }
+        case GL_UNSIGNED_INT: {
+            const GLuint* values = indices;
+            for (int i = 0; i < count; i++) {
+                range[0] = MIN(values[i] + basevertex, range[0]);
+                range[1] = MAX(values[i] + basevertex, range[1]);
+            }
+            break;
+        }
+    }
+}
+
 #endif

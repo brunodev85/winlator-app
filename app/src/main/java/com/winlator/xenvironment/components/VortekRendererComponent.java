@@ -45,6 +45,7 @@ public class VortekRendererComponent extends EnvironmentComponent implements Con
         public short maxFramerate = 0;
         public String[] exposedDeviceExtensions = null;
         public String libvulkanPath = null;
+        public boolean asyncPipelineCreation = true;
 
         public static Options fromKeyValueSet(Context context, KeyValueSet config) {
             if (config == null || config.isEmpty()) return new Options();
@@ -66,6 +67,7 @@ public class VortekRendererComponent extends EnvironmentComponent implements Con
             options.resourceMemoryType = (byte)config.getInt("resourceMemoryType");
             options.presentMode = (byte)config.getInt("presentMode", VortekConfigDialog.DEFAULT_PRESENT_MODE.ordinal());
             options.maxFramerate = (short)config.getInt("framerate");
+            options.asyncPipelineCreation = config.getBoolean("asyncPipelineCreation");
 
             String adrenotoolsDriver = config.get("adrenotoolsDriver");
             options.libvulkanPath = GeneralComponents.getDefinitivePath(GeneralComponents.Type.ADRENOTOOLS_DRIVER, context, adrenotoolsDriver);

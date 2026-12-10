@@ -5,6 +5,7 @@
 static GLuint maxFramebufferId = 1;
 
 static GLFramebuffer* createNamedFramebuffer(GLuint id) {
+    if (id >= maxFramebufferId) maxFramebufferId = id + 1;
     GLFramebuffer* framebuffer = calloc(1, sizeof(GLFramebuffer));
     framebuffer->ownerId = currentRenderer->contextId;
     framebuffer->id = id;
@@ -14,7 +15,7 @@ static GLFramebuffer* createNamedFramebuffer(GLuint id) {
 
 GLuint GLFramebuffer_create() {
     GLX_CONTEXT_LOCK();
-    GLuint id = maxFramebufferId++;
+    GLuint id = maxFramebufferId;
     createNamedFramebuffer(id);
     GLX_CONTEXT_UNLOCK();
     return id;

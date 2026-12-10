@@ -6,7 +6,7 @@
 #include "vulkan_wrapper.h"
 
 #if ENABLE_VALIDATION_LAYER
-static const char* validationLayers[] = {"VK_LAYER_GOOGLE_threading",  "VK_LAYER_LUNARG_parameter_validation", "VK_LAYER_LUNARG_object_tracker", "VK_LAYER_LUNARG_core_validation", "VK_LAYER_KHRONOS_validation", "VK_LAYER_GOOGLE_unique_objects"};
+static const char* validationLayers[] = {"VK_LAYER_KHRONOS_validation"};
 #endif
 
 #define MAKE_ENGINE_VERSION(x, y, z) (((x) << 22) | ((y) << 12) | (z))

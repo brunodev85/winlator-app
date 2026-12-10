@@ -11,6 +11,7 @@ typedef struct GLBuffer {
 
 extern GLBuffer* GLBuffer_getBound(GLenum target);
 extern void GLBuffer_bind(GLenum target, GLuint id);
+extern int GLBuffer_getSize(GLuint id);
 extern int GLBuffer_allocateMemory(GLBuffer* buffer, int size);
 extern void GLBuffer_delete(GLuint id);
 extern void GLBuffer_onDestroy(GLClientState* clientState);

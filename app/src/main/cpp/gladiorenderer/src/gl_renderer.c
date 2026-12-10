@@ -72,7 +72,7 @@ void GLRenderer_initOnEGLContext(GLRenderer* renderer) {
 
     memcpy(renderer->state.color, color, sizeof(color));
     memcpy(renderer->state.normal, normal, sizeof(normal));
-    memcpy(renderer->state.lightModelAmbient, lightModelAmbient, sizeof(lightModelAmbient));
+    memcpy(renderer->state.lightModel.ambient, lightModelAmbient, sizeof(lightModelAmbient));
 
     for (int i = 0; i < MAX_TEXTURES; i++) {
         memcpy(renderer->state.texCoords[i], texCoord, sizeof(texCoord));
@@ -165,7 +165,6 @@ static void updateVertexBuffers(GLRenderer* renderer, int* attribLocations) {
             bindVertexBuffer(renderer, renderer->bufferIds[3], attribLocations[NORMAL_ARRAY_INDEX], 3, geometry->normals.size, geometry->normals.buffer);
         }
         else {
-            // current normal for the whole batch (glNormal without a normal array)
             GLRenderer_disableVertexAttribute(renderer, attribLocations[NORMAL_ARRAY_INDEX]);
             glVertexAttrib3fv(attribLocations[NORMAL_ARRAY_INDEX], renderer->state.normal);
         }
@@ -178,7 +177,6 @@ static void updateVertexBuffers(GLRenderer* renderer, int* attribLocations) {
             bindVertexBuffer(renderer, renderer->bufferIds[j+1], attribLocations[j], 4, geometry->texCoords[i].size, geometry->texCoords[i].buffer);
         }
         else if (attribLocations[j] != -1) {
-            // current texture coordinate for the whole batch (glTexCoord/glMultiTexCoord without an array)
             GLRenderer_disableVertexAttribute(renderer, attribLocations[j]);
             float texCoord[4];
             memcpy(texCoord, renderer->state.texCoords[i], sizeof(texCoord));
@@ -247,62 +245,41 @@ static ShaderMaterial* setCurrentMaterial(GLRenderer* renderer, MaterialOptions*
 
     glUseProgram(material->program);
     ShaderMaterial_updateUniforms(material, renderer, options);
+    renderer->activeMaterial = material;
     return material;
 }
 
-bool GLRenderer_useARBProgram(GLRenderer* renderer, bool fullUpdate) {
-    if (!ARBProgram_isActive(GL_VERTEX_PROGRAM_ARB) && !ARBProgram_isActive(GL_FRAGMENT_PROGRAM_ARB)) return false;
+void GLRenderer_useARBProgram(GLRenderer* renderer) {
     GLClientState* clientState = &renderer->clientState;
-    ARBProgram* vertexProgram = clientState->arbProgram[indexOfGLTarget(GL_VERTEX_PROGRAM_ARB)];
-    ARBProgram* fragmentProgram = clientState->arbProgram[indexOfGLTarget(GL_FRAGMENT_PROGRAM_ARB)];
+    ARBProgram* vertexProgram = ARBProgram_isActive(GL_VERTEX_PROGRAM_ARB) ? ARBProgram_getBound(GL_VERTEX_PROGRAM_ARB) : NULL;
+    ARBProgram* fragmentProgram = ARBProgram_isActive(GL_FRAGMENT_PROGRAM_ARB) ? ARBProgram_getBound(GL_FRAGMENT_PROGRAM_ARB) : NULL;
 
-    uint8_t numTextures = vertexProgram && fragmentProgram ? MAX(vertexProgram->numTextures, fragmentProgram->numTextures) : MAX_TEXTURES;
-    ShaderMaterial* material = vertexProgram ? vertexProgram->material : fragmentProgram->material;
-    if (!material) {
-        MaterialOptions options = {false, true, false, false, false, numTextures, vertexProgram, fragmentProgram};
-        material = setCurrentMaterial(renderer, &options);
-        if (vertexProgram) vertexProgram->material = material;
-        if (fragmentProgram) fragmentProgram->material = material;
+    uint8_t numTextures = 0;
+    if (!vertexProgram && !fragmentProgram) {
+        for (int i = 0; i < MAX_TEXTURES; i++) if (renderer->state.enabledTextures[i]) numTextures = i+1;
     }
-    else {
-        glUseProgram(material->program);
-        if (fullUpdate) {
-            MaterialOptions options = {false, true, false, false, false, numTextures, vertexProgram, fragmentProgram};
-            ShaderMaterial_updateUniforms(material, renderer, &options);
-        }
-    }
+    else numTextures = MAX(vertexProgram ? vertexProgram->numTextures : 0, fragmentProgram ? fragmentProgram->numTextures : 0);
 
-    if (fullUpdate && material->location.attributes[COLOR_ARRAY_INDEX] != -1) {
-        GLVertexAttrib* colorAttrib = &clientState->vao->attribs[COLOR_ARRAY_INDEX];
-        if (!colorAttrib->state && !colorAttrib->boundArrayBuffer) {
-            GLRenderer_disableVertexAttribute(renderer, material->location.attributes[COLOR_ARRAY_INDEX]);
-            glVertexAttrib4fv(material->location.attributes[COLOR_ARRAY_INDEX], renderer->state.color);
-        }
+    MaterialOptions options = {false, renderer->state.alphaTest.enabled, false, false, true, numTextures, vertexProgram, fragmentProgram};
+    ShaderMaterial* material = setCurrentMaterial(renderer, &options);
+
+    if (material->location.attributes[COLOR_ARRAY_INDEX] != -1 && !clientState->vao->attribs[COLOR_ARRAY_INDEX].enabled) {
+        GLRenderer_disableVertexAttribute(renderer, material->location.attributes[COLOR_ARRAY_INDEX]);
+        glVertexAttrib4fv(material->location.attributes[COLOR_ARRAY_INDEX], renderer->state.color);
     }
-    return true;
 }
 
 void GLRenderer_drawImmediate(GLRenderer* renderer) {
     if (!renderer || ArrayDeque_isEmpty(&renderer->meshes)) return;
     GLClientState* clientState = &renderer->clientState;
 
-    ShaderMaterial* material = NULL;
-    if (!clientState->program && !ARBProgram_isActive(GL_VERTEX_PROGRAM_ARB)) {
-        uint8_t numTextures = 0;
-        for (int i = 0; i < MAX_TEXTURES; i++) if (renderer->state.enabledTextures[i]) numTextures = i+1;
+    uint8_t numTextures = 0;
+    for (int i = 0; i < MAX_TEXTURES; i++) if (renderer->state.enabledTextures[i]) numTextures = i+1;
 
-        bool pointSprite = renderer->state.point.sprite || renderer->state.point.smooth;
-        MaterialOptions options = {renderer->state.lighting, renderer->state.alphaTest.enabled, renderer->state.fog.enabled, pointSprite, true, numTextures, NULL, NULL};
-        material = setCurrentMaterial(renderer, &options);
-        updateVertexBuffers(renderer, material->location.attributes);
-    }
-    else {
-        ShaderConverter_updateBoundProgram();
-        if (clientState->program) {
-            updateVertexBuffers(renderer, clientState->program->location.attributes);
-        }
-        else updateVertexBuffers(renderer, clientState->arbProgram[0]->material->location.attributes);
-    }
+    bool pointSprite = renderer->state.point.sprite || renderer->state.point.smooth;
+    MaterialOptions options = {renderer->state.lighting, renderer->state.alphaTest.enabled, renderer->state.fog.enabled, pointSprite, true, numTextures, NULL, NULL};
+    ShaderMaterial* material = setCurrentMaterial(renderer, &options);
+    updateVertexBuffers(renderer, material->location.attributes);
 
     while (!ArrayDeque_isEmpty(&renderer->meshes)) {
         Mesh* mesh = ArrayDeque_removeFirst(&renderer->meshes);
@@ -333,9 +310,9 @@ void GLRenderer_drawImmediate(GLRenderer* renderer) {
 
     if (clientState->program) {
         for (int i = 0; i < VERTEX_ATTRIB_COUNT; i++) {
-            if (clientState->vao->attribs[i].boundArrayBuffer > 0) {
+            if (clientState->vao->attribs[i].boundBuffer) {
                 GLVertexAttrib* vertexAttrib = &clientState->vao->attribs[i];
-                glBindBuffer(GL_ARRAY_BUFFER, clientState->vao->attribs[i].boundArrayBuffer);
+                glBindBuffer(GL_ARRAY_BUFFER, clientState->vao->attribs[i].boundBuffer);
                 int location = clientState->program->location.attributes[i];
                 GLRenderer_enableVertexAttribute(renderer, location);
                 glVertexAttribPointer(location, vertexAttrib->size, vertexAttrib->type, vertexAttrib->normalized, vertexAttrib->stride, vertexAttrib->pointer);
@@ -343,8 +320,8 @@ void GLRenderer_drawImmediate(GLRenderer* renderer) {
         }
     }
 
-    GLBuffer* arrayBuffer = clientState->vao->buffer[indexOfGLTarget(GL_ARRAY_BUFFER)];
-    GLBuffer* elementArrayBuffer = clientState->vao->buffer[indexOfGLTarget(GL_ELEMENT_ARRAY_BUFFER)];
+    GLBuffer* arrayBuffer = GLBuffer_getBound(GL_ARRAY_BUFFER);
+    GLBuffer* elementArrayBuffer = GLBuffer_getBound(GL_ELEMENT_ARRAY_BUFFER);
     glBindBuffer(GL_ARRAY_BUFFER, arrayBuffer ? arrayBuffer->id : 0);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, elementArrayBuffer ? elementArrayBuffer->id : 0);
 }
@@ -408,105 +385,24 @@ void GLRenderer_popMatrix(GLRenderer* renderer) {
     }
 }
 
-/*
- * The batch attributes (color, normal and the texture coordinates of each unit) stay aligned with
- * the batch vertices. Each one is either empty, and then the current value (glColor, glNormal,
- * glTexCoord) applies to every vertex of the batch when it is drawn, or it has exactly one entry
- * per vertex. When the current value changes in the middle of a batch, or a draw call brings a
- * client array for the attribute, the vertices so far get the value that applied to them. Before,
- * two batched draw calls with different current colors both got the last one, and arrays shifted
- * against each other when only one of the draw calls had an array for them.
- */
-static ArrayBuffer* getBatchAttrib(GLRenderer* renderer, int arrayIdx, int* outComps, float** outValue) {
-    if (arrayIdx == COLOR_ARRAY_INDEX) {
-        *outComps = 4;
-        *outValue = renderer->state.color;
-        return &renderer->geometry.colors;
-    }
-    if (arrayIdx == NORMAL_ARRAY_INDEX) {
-        *outComps = 3;
-        *outValue = renderer->state.normal;
-        return &renderer->geometry.normals;
-    }
-    int unit = arrayIdx - TEXCOORD_ARRAY_INDEX;
-    *outComps = 4;
-    *outValue = renderer->state.texCoords[unit];
-    return &renderer->geometry.texCoords[unit];
-}
-
-#define BATCH_ATTRIB_FIRST COLOR_ARRAY_INDEX
-#define BATCH_ATTRIB_END (TEXCOORD_ARRAY_INDEX + MAX_TEXTURES)
-
-static inline int getBatchVertexCount(GLRenderer* renderer) {
-    return renderer->geometry.vertices.size / (int)(4 * sizeof(float));
-}
-
-// fill the attribute with its current value up to vertexCount entries
-static void padBatchAttrib(GLRenderer* renderer, int arrayIdx, int vertexCount) {
-    int comps;
-    float* value;
-    ArrayBuffer* buffer = getBatchAttrib(renderer, arrayIdx, &comps, &value);
-    int elementSize = comps * (int)sizeof(float);
-    int targetSize = vertexCount * elementSize;
-    if (buffer->size >= targetSize) return;
-    ENSURE_ARRAY_CAPACITY(targetSize, buffer->capacity, buffer->buffer, 1);
-    for (int offset = buffer->size; offset < targetSize; offset += elementSize) memcpy(buffer->buffer + offset, value, elementSize);
-    buffer->size = targetSize;
-}
-
-// glColor/glNormal/glTexCoord/glMultiTexCoord
-void GLRenderer_setCurrentAttrib(GLRenderer* renderer, int arrayIdx, const float* newValue) {
-    int comps;
-    float* value;
-    ArrayBuffer* buffer = getBatchAttrib(renderer, arrayIdx, &comps, &value);
-    if (buffer->size == 0) {
-        int vertexCount = getBatchVertexCount(renderer);
-        if (vertexCount > 0 && memcmp(value, newValue, comps * sizeof(float)) != 0) padBatchAttrib(renderer, arrayIdx, vertexCount);
-    }
-    memcpy(value, newValue, comps * sizeof(float));
-    buffer->position++;
-}
-
-/*
- * Before reading a draw call with client arrays (addedVertices new vertices): attributes with an
- * array get the current value for the vertices so far, attributes without an array that the batch
- * already keeps per vertex get it for the new vertices.
- */
-void GLRenderer_prepareBatchArrays(GLRenderer* renderer, int addedVertices) {
-    GLVertexAttrib* attribs = renderer->clientState.vao->attribs;
-    int vertexCount = getBatchVertexCount(renderer);
-    for (int arrayIdx = BATCH_ATTRIB_FIRST; arrayIdx < BATCH_ATTRIB_END; arrayIdx++) {
-        if (attribs[arrayIdx].state == VERTEX_ATTRIB_LEGACY_ENABLED) {
-            padBatchAttrib(renderer, arrayIdx, vertexCount);
-            continue;
-        }
-        int comps;
-        float* value;
-        ArrayBuffer* buffer = getBatchAttrib(renderer, arrayIdx, &comps, &value);
-        if (buffer->size > 0) padBatchAttrib(renderer, arrayIdx, vertexCount + addedVertices);
-    }
-}
-
-// draw the pending batch first if addedVertices more vertices would not fit into 16-bit indices
-void GLRenderer_reserveBatchVertices(GLRenderer* renderer, int addedVertices) {
-    if (renderer->geometry.vertices.position + addedVertices > 65535 && !ArrayDeque_isEmpty(&renderer->meshes) && !renderer->activeMesh) {
-        GLRenderer_drawImmediate(renderer);
-    }
-}
-
 void GLRenderer_addVertex(GLRenderer* renderer, GLfloat x, GLfloat y, GLfloat z, GLfloat w) {
     if (!renderer->activeMesh) return;
+    ArrayBuffer_putFloat4(&renderer->geometry.vertices, x, y, z, w);
 
-    // attributes that the batch keeps per vertex get the current value
-    int vertexCount = getBatchVertexCount(renderer);
-    for (int arrayIdx = BATCH_ATTRIB_FIRST; arrayIdx < BATCH_ATTRIB_END; arrayIdx++) {
-        int comps;
-        float* value;
-        ArrayBuffer* buffer = getBatchAttrib(renderer, arrayIdx, &comps, &value);
-        if (buffer->size > 0) padBatchAttrib(renderer, arrayIdx, vertexCount + 1);
+    if (renderer->geometry.colors.position > 0 || renderer->geometry.colors.size > 0) {
+        ArrayBuffer_putBytes(&renderer->geometry.colors, renderer->state.color, 4 * sizeof(float));
     }
 
-    ArrayBuffer_putFloat4(&renderer->geometry.vertices, x, y, z, w);
+    if (renderer->geometry.normals.position > 0) {
+        ArrayBuffer_putBytes(&renderer->geometry.normals, renderer->state.normal, 3 * sizeof(float));
+    }
+
+    for (int i = 0; i < MAX_TEXTURES; i++) {
+        if (renderer->geometry.texCoords[i].position > 0) {
+            ArrayBuffer_putBytes(&renderer->geometry.texCoords[i], renderer->state.texCoords[i], 4 * sizeof(float));
+        }
+    }
+
     int index = renderer->geometry.vertices.position++;
     GLRenderer_addArrayElement(renderer, index);
 }
@@ -719,12 +615,14 @@ void GLRenderer_setLightParams(GLRenderer* renderer, GLenum id, GLenum pname, vo
 void GLRenderer_setLightModelParams(GLRenderer* renderer, GLenum pname, GLfloat* params) {
     switch (pname) {
         case GL_LIGHT_MODEL_AMBIENT:
-            memcpy(renderer->state.lightModelAmbient, params, sizeof(renderer->state.lightModelAmbient));
+            memcpy(renderer->state.lightModel.ambient, params, sizeof(renderer->state.lightModel.ambient));
             break;
         case GL_LIGHT_MODEL_TWO_SIDE:
-            renderer->state.lightModelTwoSide = params[0] != 0.0f;
+            renderer->state.lightModel.twoSide = params[0] != 0.0f;
             break;
         case GL_LIGHT_MODEL_LOCAL_VIEWER:
+            renderer->state.lightModel.localViewer = params[0] != 0.0f;
+            break;
         case GL_LIGHT_MODEL_COLOR_CONTROL:
             break;
         default:
@@ -849,6 +747,7 @@ void GLRenderer_destroy(GLRenderer* renderer) {
     if (!renderer) return;
     glDeleteBuffers(ARRAY_SIZE(renderer->bufferIds), renderer->bufferIds);
 
+    GLColorSwap_destroy(renderer->colorSwap);
     GLVertexArrayObject_delete(&renderer->clientState, 0);
     GLRenderer_resetFrameCount(renderer);
 
@@ -1120,7 +1019,7 @@ void GLRenderer_setRasterPos(GLRenderer* renderer, bool transform, GLfloat x, GL
         vec3_apply_mat4(rasterPos, modelViewMatrix);
         vec3_apply_mat4(rasterPos, projMatrix);
 
-        float dist = (rasterPos[3] == 0.0F) ? 1.0f : 1.0f / rasterPos[3];
+        float dist = (rasterPos[3] == 0.0f) ? 1.0f : 1.0f / rasterPos[3];
         rasterPos[0] *= dist;
         rasterPos[1] *= dist;
         rasterPos[2] *= dist;
@@ -1433,8 +1332,11 @@ void GLRenderer_setDrawBuffer(GLRenderer* renderer, GLenum drawBuffer) {
     if (drawBuffer == GL_NONE || (drawBuffer >= GL_COLOR_ATTACHMENT0 && drawBuffer <= GL_COLOR_ATTACHMENT31)) {
         GLFramebuffer_setDrawBuffers(1, &drawBuffer);
     }
-    else if (renderer->displayBuffer != renderer->clientState.framebuffer[indexOfGLTarget(GL_FRAMEBUFFER)]) {
-        GLFramebuffer_bind(GL_FRAMEBUFFER, renderer->displayBuffer);
+    else if (renderer->displayBuffer != renderer->clientState.framebuffer[indexOfGLTarget(GL_DRAW_FRAMEBUFFER)]) {
+        if (renderer->clientState.framebuffer[indexOfGLTarget(GL_FRAMEBUFFER)] == 0) {
+            GLFramebuffer_bind(GL_FRAMEBUFFER, renderer->displayBuffer);
+        }
+        else GLFramebuffer_bind(GL_DRAW_FRAMEBUFFER, renderer->displayBuffer);
     }
 }
 
@@ -1476,8 +1378,6 @@ void GLRenderer_resetFrameCount(GLRenderer* renderer) {
 void GLRenderer_readPixels(GLRenderer* renderer, GLint x, GLint y, GLsizei width, GLsizei height, GLenum format, GLenum type, void* pixels) {
     int srcDataSize = width * height * 4;
     GLuint framebuffer = renderer->clientState.framebuffer[indexOfGLTarget(GL_READ_FRAMEBUFFER)];
-    // with a pixel pack buffer bound, pixels is an offset into that buffer and not a pointer,
-    // so the read cache can neither be filled from it nor copied into it
     GLBuffer* pixelPackBuffer = GLBuffer_getBound(GL_PIXEL_PACK_BUFFER);
     PixelReadCache* pixelReadCache = renderer->pixelReadCache;
     if (pixelReadCache && !pixelPackBuffer && x == 0 && y == 0 &&
@@ -1490,7 +1390,7 @@ void GLRenderer_readPixels(GLRenderer* renderer, GLint x, GLint y, GLsizei width
         return;
     }
 
-    bool convert = format != GL_RGBA && format != GL_BGRA;
+    bool convert = (format != GL_RGBA && format != GL_BGRA) || (type != GL_UNSIGNED_BYTE);
     if (pixelPackBuffer && convert) glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
 
     char* srcData = convert ? malloc(srcDataSize) : pixels;
@@ -1512,7 +1412,9 @@ void GLRenderer_readPixels(GLRenderer* renderer, GLint x, GLint y, GLsizei width
         type == GL_UNSIGNED_BYTE ||
         type == GL_UNSIGNED_INT_8_8_8_8 ||
         type == GL_UNSIGNED_INT_8_8_8_8_REV ||
-        type == GL_UNSIGNED_SHORT_5_6_5) {
+        type == GL_UNSIGNED_SHORT_5_6_5 ||
+        type == GL_UNSIGNED_SHORT_5_5_5_1 ||
+        type == GL_UNSIGNED_SHORT_1_5_5_5_REV) {
         char* dstData = pixelPackBuffer ? pixelPackBuffer->mappedData : pixels;
 
         switch (format) {
@@ -1524,13 +1426,8 @@ void GLRenderer_readPixels(GLRenderer* renderer, GLint x, GLint y, GLsizei width
                 break;
             case GL_RGB:
                 if (type == GL_UNSIGNED_SHORT_5_6_5) {
-                    for (int i = 0, j = 0; i < srcDataSize; i += 4, j += 2) {
-                        uint8_t r = srcData[i+0];
-                        uint8_t g = srcData[i+1];
-                        uint8_t b = srcData[i+2];
-
-                        dstData[j+0] = ((g & 0x1c) << 3) | (b >> 3);
-                        dstData[j+1] = (r & 0xf8) | (g >> 5);
+                    for (int i = 0, j = 0; i < srcDataSize; i += 4, j++) {
+                        ((GLushort*)dstData)[j] = pack_RGB8_to_RGB565(srcData[i+0], srcData[i+1], srcData[i+2]);
                     }
                 }
                 else {
@@ -1549,13 +1446,19 @@ void GLRenderer_readPixels(GLRenderer* renderer, GLint x, GLint y, GLsizei width
                 }
                 break;
             case GL_BGRA:
-                // dstData and srcData are the same buffer here, so keep red before overwriting it
-                for (int i = 0; i < srcDataSize; i += 4) {
-                    char red = srcData[i+0];
-                    dstData[i+0] = srcData[i+2];
-                    dstData[i+1] = srcData[i+1];
-                    dstData[i+2] = red;
-                    dstData[i+3] = srcData[i+3];
+                if (type == GL_UNSIGNED_SHORT_1_5_5_5_REV || type == GL_UNSIGNED_SHORT_5_5_5_1) {
+                    for (int i = 0, j = 0; i < srcDataSize; i += 4, j++) {
+                        ((GLushort*)dstData)[j] = pack_RGBA8_to_A1RGB5(srcData[i+0], srcData[i+1], srcData[i+2], srcData[i+3]);
+                    }
+                }
+                else {
+                    for (int i = 0; i < srcDataSize; i += 4) {
+                        char red = srcData[i+0];
+                        dstData[i+0] = srcData[i+2];
+                        dstData[i+1] = srcData[i+1];
+                        dstData[i+2] = red;
+                        dstData[i+3] = srcData[i+3];
+                    }
                 }
                 break;
             case GL_RGBA:
@@ -1567,7 +1470,6 @@ void GLRenderer_readPixels(GLRenderer* renderer, GLint x, GLint y, GLsizei width
     }
     else println("gladio:readPixels: unimplemented type %x", type);
 
-    // cache the pixels as the client got them, in the requested format
     if (cacheResult) {
         if (!pixelReadCache) renderer->pixelReadCache = pixelReadCache = calloc(1, sizeof(PixelReadCache));
         if (srcDataSize != pixelReadCache->dataSize) {

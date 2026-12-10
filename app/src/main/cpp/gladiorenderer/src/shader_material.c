@@ -17,10 +17,12 @@ static void setupMaterial(ShaderMaterial* material, MaterialOptions* options) {
     if (options->transformVertex) {
         material->location.modelViewMatrix = glGetUniformLocation(material->program, "gd_ModelViewMatrix");
         material->location.projectionMatrix = glGetUniformLocation(material->program, "gd_ProjectionMatrix");
+        material->location.modelViewProjectionMatrix = glGetUniformLocation(material->program, "gd_ModelViewProjectionMatrix");
     }
     else {
         material->location.modelViewMatrix = -1;
         material->location.projectionMatrix = -1;
+        material->location.modelViewProjectionMatrix = -1;
     }
 
     if (options->numTextures >= 1) {
@@ -73,9 +75,13 @@ static void setupMaterial(ShaderMaterial* material, MaterialOptions* options) {
             }
         }
         material->location.numLights = glGetUniformLocation(material->program, "numLights");
-        material->location.lightModelAmbient = glGetUniformLocation(material->program, "gd_LightModelAmbient");
         material->location.colorMaterial = glGetUniformLocation(material->program, "gd_ColorMaterial");
-        material->location.twoSide = glGetUniformLocation(material->program, "gd_TwoSide");
+
+        const char* lightModelStructNames[] = {"ambient", "twoSide", "localViewer"};
+        for (int i = 0; i < ARRAY_SIZE(lightModelStructNames); i++) {
+            sprintf(uniformName, "gd_LightModel.%s", lightModelStructNames[i]);
+            material->location.lightModel[i] = glGetUniformLocation(material->program, uniformName);
+        }
 
         const char* materialStructNames[] = {"ambient", "diffuse", "specular", "emission", "alpha"};
         for (int i = 0; i < 2; i++) {
@@ -99,6 +105,7 @@ static const char* getVertexShaderHead() {
     "#if GD_TRANSFORM_VERTEX\n"
         "uniform mat4 gd_ProjectionMatrix;\n"
         "uniform mat4 gd_ModelViewMatrix;\n"
+        "uniform mat4 gd_ModelViewProjectionMatrix;\n"
     "#endif\n"
 
     "#if GD_MAX_LIGHTS > 0\n"
@@ -120,23 +127,25 @@ static const char* getVertexShaderHead() {
             "float alpha;\n"
         "};\n"
 
+        "struct LightModel {\n"
+            "vec3 ambient;\n"
+            "int twoSide;\n"
+            "int localViewer;\n"
+        "};\n"
+
         "uniform Light lights[GD_MAX_LIGHTS];\n"
         "uniform int numLights;\n"
-        "uniform vec3 gd_LightModelAmbient;\n"
+        "uniform LightModel gd_LightModel;\n"
         "uniform Material materials[2];\n"
-        // GL_COLOR_MATERIAL per face: 1.0 = the vertex color replaces ambient/diffuse/specular/emission
         "uniform vec4 gd_ColorMaterial[2];\n"
-        "uniform float gd_TwoSide;\n"
         "out vec4 gd_BackColor;\n"
 
-        // attenuation only applies to positional lights
         "float getLightAttenuation(Light light, vec3 viewPosition) {\n"
             "if (light.position.w == 0.0) return 1.0;\n"
             "float distance = length(light.position.xyz - viewPosition);\n"
             "return 1.0 / (light.attenuation.x + light.attenuation.y * distance + light.attenuation.z * (distance * distance));\n"
         "}\n"
 
-        // a cutoff below 180 degrees makes a spot light, also with an exponent of 0
         "float computeSpotIntensity(Light light, vec3 lightDirection) {\n"
             "if (light.position.w == 0.0 || light.spotCutoffExponent.x >= 3.14) return 1.0;\n"
             "float angleCos = dot(-light.spotDirection, lightDirection);\n"
@@ -177,25 +186,24 @@ static const char* getVertexShaderHead() {
 static const char* getVertexShaderBody() {
     return
     "#if GD_MAX_LIGHTS > 0\n"
-        // per-vertex lighting of one face as in GL: the result replaces the vertex color, which only
-        // contributes through GL_COLOR_MATERIAL; the alpha is the one of the diffuse material color
-        "vec4 computeLighting(vec3 n, int face, vec3 viewPosition) {\n"
+        "vec4 computeLighting(vec3 normal, int face, vec3 viewPosition) {\n"
             "vec4 cm = gd_ColorMaterial[face];\n"
             "vec3 mAmbient = mix(materials[face].ambient, gd_Color.rgb, cm.x);\n"
             "vec3 mDiffuse = mix(materials[face].diffuse, gd_Color.rgb, cm.y);\n"
             "float mAlpha = mix(materials[face].alpha, gd_Color.a, cm.y);\n"
             "vec3 mSpecular = mix(materials[face].specular.rgb, gd_Color.rgb, cm.z);\n"
-            "vec3 lit = mix(materials[face].emission, gd_Color.rgb, cm.w) + gd_LightModelAmbient * mAmbient;\n"
-            "vec3 viewDirection = normalize(-viewPosition);\n"
+            "vec3 lit = mix(materials[face].emission, gd_Color.rgb, cm.w) + gd_LightModel.ambient * mAmbient;\n"
+            "vec3 viewDirection = gd_LightModel.localViewer != 0 ? normalize(-viewPosition) : vec3(0.0, 0.0, 1.0);\n"
             "float shininess = materials[face].specular.w;\n"
+
             "for (int i = 0; i < numLights; i++) {\n"
                 "vec3 lightDirection = getLightDirection(lights[i], viewPosition);\n"
                 "float factor = computeSpotIntensity(lights[i], lightDirection) * getLightAttenuation(lights[i], viewPosition);\n"
-                "float NdotL = max(dot(n, lightDirection), 0.0);\n"
+                "float NdotL = max(dot(normal, lightDirection), 0.0);\n"
                 "vec3 contribution = lights[i].ambient * mAmbient + NdotL * lights[i].diffuse * mDiffuse;\n"
                 "if (NdotL > 0.0) {\n"
-                    "vec3 halfVector = normalize(lightDirection + viewDirection);\n"
-                    "contribution += pow(max(dot(n, halfVector), 0.0001), shininess) * lights[i].specular * mSpecular;\n"
+                    "vec3 halfwayVector = normalize(lightDirection + viewDirection);\n"
+                    "contribution += pow(max(dot(normal, halfwayVector), 0.0001), shininess) * lights[i].specular * mSpecular;\n"
                 "}\n"
                 "lit += factor * contribution;\n"
             "}\n"
@@ -216,12 +224,10 @@ static const char* getVertexShaderBody() {
             "vec4 position = gd_Vertex;\n"
         "#endif\n"
 
-        // with GL_LIGHT_MODEL_TWO_SIDE the back face is lit as well, and the fragment shader picks
-        // the color by the orientation of the primitive like GL does
         "#if GD_MAX_LIGHTS > 0\n"
             "vec3 mvNormal = normalize(vec3(gd_ModelViewMatrix * vec4(gd_Normal, 0.0)));\n"
             "gd_FrontColor = computeLighting(mvNormal, 0, position.xyz);\n"
-            "gd_BackColor = gd_TwoSide > 0.5 ? computeLighting(-mvNormal, 1, position.xyz) : gd_FrontColor;\n"
+            "gd_BackColor = gd_LightModel.twoSide != 0 ? computeLighting(-mvNormal, 1, position.xyz) : gd_FrontColor;\n"
         "#endif\n"
 
         "#if GD_FOG\n"
@@ -229,9 +235,9 @@ static const char* getVertexShaderBody() {
         "#endif\n"
 
         "#if GD_TRANSFORM_VERTEX\n"
-            "gl_Position = gd_ProjectionMatrix * position;\n"
+            "gl_Position = gd_ModelViewProjectionMatrix * gd_Vertex;\n"
         "#else\n"
-            "gl_Position = position;\n"
+            "gl_Position = gd_Vertex;\n"
         "#endif\n"
 
             "if (gd_Point.size > 0.0) gl_PointSize = clamp(gd_Point.size * getPointSizeAttenuation(gd_Point, position.xyz), gd_Point.sizeMin, gd_Point.sizeMax);\n"
@@ -601,23 +607,23 @@ static void setLightUniforms(GLRenderer* renderer, ShaderMaterial* material) {
         }
     }
     glUniform1i(material->location.numLights, numLights);
-    glUniform3fv(material->location.lightModelAmbient, 1, renderer->state.lightModelAmbient);
+    glUniform3fv(material->location.lightModel[0], 1, renderer->state.lightModel.ambient);
+    glUniform1i(material->location.lightModel[1], renderer->state.lightModel.twoSide ? 1 : 0);
+    glUniform1i(material->location.lightModel[2], renderer->state.lightModel.localViewer ? 1 : 0);
 
-    // GL_COLOR_MATERIAL: which material colors of each face follow the vertex color
     float colorMaterial[8] = {0};
     if (renderer->state.colorMaterial.enabled) {
         GLenum face = renderer->state.colorMaterial.face;
         GLenum mode = renderer->state.colorMaterial.mode;
         for (int i = 0; i < 2; i++) {
             if ((i == 0 && face == GL_BACK) || (i == 1 && face == GL_FRONT)) continue;
-            colorMaterial[i * 4 + 0] = mode == GL_AMBIENT || mode == GL_AMBIENT_AND_DIFFUSE ? 1.0f : 0.0f;
-            colorMaterial[i * 4 + 1] = mode == GL_DIFFUSE || mode == GL_AMBIENT_AND_DIFFUSE ? 1.0f : 0.0f;
-            colorMaterial[i * 4 + 2] = mode == GL_SPECULAR ? 1.0f : 0.0f;
-            colorMaterial[i * 4 + 3] = mode == GL_EMISSION ? 1.0f : 0.0f;
+            colorMaterial[i*4+0] = mode == GL_AMBIENT || mode == GL_AMBIENT_AND_DIFFUSE ? 1.0f : 0.0f;
+            colorMaterial[i*4+1] = mode == GL_DIFFUSE || mode == GL_AMBIENT_AND_DIFFUSE ? 1.0f : 0.0f;
+            colorMaterial[i*4+2] = mode == GL_SPECULAR ? 1.0f : 0.0f;
+            colorMaterial[i*4+3] = mode == GL_EMISSION ? 1.0f : 0.0f;
         }
     }
     glUniform4fv(material->location.colorMaterial, 2, colorMaterial);
-    glUniform1f(material->location.twoSide, renderer->state.lightModelTwoSide ? 1.0f : 0.0f);
 }
 
 static void setMaterialUniforms(GLRenderer* renderer, ShaderMaterial* material) {
@@ -672,8 +678,22 @@ void ShaderMaterial_updatePointUniforms(ShaderMaterial* material, GLRenderer* re
 
 void ShaderMaterial_updateUniforms(ShaderMaterial* material, GLRenderer* renderer, MaterialOptions* options) {
     if (options->transformVertex) {
-        glUniformMatrix4fv(material->location.modelViewMatrix, 1, GL_FALSE, GLRenderer_getMatrixFromStack(renderer, MODEL_VIEW_MATRIX_INDEX));
-        glUniformMatrix4fv(material->location.projectionMatrix, 1, GL_FALSE, GLRenderer_getMatrixFromStack(renderer, PROJECTION_MATRIX_INDEX));
+        float* modelViewMatrix = GLRenderer_getMatrixFromStack(renderer, MODEL_VIEW_MATRIX_INDEX);
+        float* projectionMatrix = GLRenderer_getMatrixFromStack(renderer, PROJECTION_MATRIX_INDEX);
+
+        if (material->location.modelViewMatrix != -1) {
+            glUniformMatrix4fv(material->location.modelViewMatrix, 1, GL_FALSE, modelViewMatrix);
+        }
+
+        if (material->location.projectionMatrix != -1) {
+            glUniformMatrix4fv(material->location.projectionMatrix, 1, GL_FALSE, projectionMatrix);
+        }
+
+        if (material->location.modelViewProjectionMatrix != -1) {
+            float matrix[16];
+            mat4_multiply(matrix, projectionMatrix, modelViewMatrix);
+            glUniformMatrix4fv(material->location.modelViewProjectionMatrix, 1, GL_FALSE, matrix);
+        }
     }
 
     if (options->numTextures >= 1) {

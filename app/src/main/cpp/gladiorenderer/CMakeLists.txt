@@ -2,7 +2,8 @@ cmake_minimum_required(VERSION 3.22.1)
 
 project(GladioRenderer)
 
-set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -O2 -Wno-unused-function -Wimplicit-function-declaration -Werror=incompatible-pointer-types")
+set(WARNS "-Wno-unused-function -Wimplicit-function-declaration -Werror=incompatible-pointer-types")
+set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -O2 -fvisibility=hidden ${WARNS}")
 
 include_directories(include)
 include_directories(../winlator/include)
@@ -23,7 +24,8 @@ add_library(gladiorenderer SHARED
             src/arb_program.c
             src/gl_buffer.c
             src/gl_vao.c
-            src/gl_framebuffer.c)
+            src/gl_framebuffer.c
+            src/gl_color_swap.c)
 
 target_link_libraries(gladiorenderer
                       winlator

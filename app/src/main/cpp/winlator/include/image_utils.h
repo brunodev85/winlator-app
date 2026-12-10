@@ -66,15 +66,6 @@ static inline void writeBMPImageFile(char* filename, int width, int height, uint
     filePutContents(filename, data.buffer, data.capacity);
 }
 
-static inline void swapPixelsRedBlue(char* pixelData, int bytesPerPixel, int size) {
-    if (bytesPerPixel == 0) bytesPerPixel = 4;
-    for (int i = 0; i < size; i += bytesPerPixel) {
-        char tmp = pixelData[i+0];
-        pixelData[i+0] = pixelData[i+2];
-        pixelData[i+2] = tmp;
-    }
-}
-
 static inline void* drawSmoothCircle(int width, int height, const uint8_t* color) {
     uint8_t* pixels = malloc(width * height * 4);
     float radius = MIN(width, height) * 0.5f;

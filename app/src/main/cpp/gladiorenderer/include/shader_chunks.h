@@ -41,4 +41,9 @@
     "}\n" \
     "#endif\n"
 
+#define SHADER_CHUNK_FTRANSFORM \
+    "vec4 ftransform() {\n" \
+        "return gd_ModelViewProjectionMatrix * gd_Vertex;\n" \
+    "}\n"
+
 #endif

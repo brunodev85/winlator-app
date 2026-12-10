@@ -5,6 +5,7 @@ static GLuint maxTextureId = 1;
 static GLTexture nullTexture = {0};
 
 static GLTexture* createNamedTexture(GLuint id) {
+    if (id >= maxTextureId) maxTextureId = id + 1;
     GLTexture* texture = calloc(1, sizeof(GLTexture));
     texture->type = GL_TEXTURE_2D;
     glGenTextures(1, &texture->id);
@@ -14,7 +15,7 @@ static GLTexture* createNamedTexture(GLuint id) {
 
 GLuint GLTexture_create() {
     GLX_CONTEXT_LOCK();
-    GLuint id = maxTextureId++;
+    GLuint id = maxTextureId;
     createNamedTexture(id);
     GLX_CONTEXT_UNLOCK();
     return id;

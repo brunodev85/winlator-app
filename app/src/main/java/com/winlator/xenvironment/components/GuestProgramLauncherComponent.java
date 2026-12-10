@@ -143,6 +143,7 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
         envVars.put("BOX64_NOBANNER", box64Logs >= 1 ? "0" : "1");
         envVars.put("BOX64_DYNAREC", "1");
         envVars.put("BOX64_DYNACACHE", "0");
+        envVars.put("BOX64_DYNAREC_NOHOSTEXT", "lrcpc2");
 
         if (box64Logs >= 1) {
             envVars.put("BOX64_LOG", "1");

@@ -26,6 +26,9 @@ typedef struct ASMSource {
     GLenum type;
     char samplerTypes[MAX_TEXTURES];
     uint8_t maxTexCoords;
+    uint32_t options;
+    uint16_t programEnvArraySize;
+    uint16_t programLocalArraySize;
 } ASMSource;
 
 static struct ReservedGLName reservedGLNames[] = {
@@ -47,7 +50,11 @@ static struct ReservedGLName reservedGLNames[] = {
     {"result.texcoord", "gd_TexCoord", true, GL_VERTEX_PROGRAM_ARB},
     {"fragment.color.primary", "gd_FrontColor", false, GL_FRAGMENT_PROGRAM_ARB},
     {"fragment.color", "gd_FrontColor", false, GL_FRAGMENT_PROGRAM_ARB},
-    {"vertex.attrib", "gd_GenericAttrib", true, GL_VERTEX_PROGRAM_ARB}
+    {"fragment.position", "gl_FragCoord", false, GL_FRAGMENT_PROGRAM_ARB},
+    {"vertex.attrib", "gd_GenericAttrib", true, GL_VERTEX_PROGRAM_ARB},
+    {"state.matrix.modelview.row", "gd_ModelViewMatrix", false, GL_VERTEX_PROGRAM_ARB},
+    {"state.matrix.projection.row", "gd_ProjectionMatrix", false, GL_VERTEX_PROGRAM_ARB},
+    {"state.matrix.mvp.row", "gd_ModelViewProjectionMatrix", false, GL_VERTEX_PROGRAM_ARB}
 };
 
 static void getInstructionMap(ArrayMap* instructionMap) {
@@ -62,7 +69,8 @@ static ARBUniform* parseARBUniform(char* string) {
     uniform->location = -1;
     if (strstr(string, "vec4")) {
         uniform->type = ARB_UNIFORM_TYPE_CONST;
-        sscanf(string, "vec4(%f, %f, %f, %f)", &uniform->value[0], &uniform->value[1], &uniform->value[2], &uniform->value[3]);
+        char* start = strrchr(string, '(');
+        if (start) sscanf(start, "(%f, %f, %f, %f)", &uniform->value[0], &uniform->value[1], &uniform->value[2], &uniform->value[3]);
     }
     else {
         int index;
@@ -156,7 +164,7 @@ static bool extractVariableArrayRangeIndex(char* operand, int* range) {
     return range[0] >= 0 && range[1] >= 0;
 }
 
-static void parseInstOperand(char* operand, ASMSource* asmSource, ArrayBuffer* result) {
+static void parseInstOperand(char* operand, ASMSource* asmSource, bool isDataTypeQualifier, ArrayBuffer* result) {
     if (operand[0] == '{') {
         ArrayList params = {0};
         extractArrayVariableParams(operand, &params);
@@ -165,7 +173,7 @@ static void parseInstOperand(char* operand, ASMSource* asmSource, ArrayBuffer* r
         for (int i = 0; i < params.size; i++) {
             char* elementValue = params.elements[i];
             if (i > 0) ArrayBuffer_putString(result, ", ");
-            parseInstOperand(elementValue, asmSource, result);
+            parseInstOperand(elementValue, asmSource, isDataTypeQualifier, result);
         }
 
         if (params.size == 1) {
@@ -230,7 +238,18 @@ static void parseInstOperand(char* operand, ASMSource* asmSource, ArrayBuffer* r
                                     ArrayBuffer_putString(result, "%s%s[%d]", sign, reservedGLNames[i].replace, j);
                                 }
                             }
-                            else ArrayBuffer_putString(result, "%s%s%s", sign, reservedGLNames[i].replace, name + strlen(reservedGLNames[i].name));
+                            else {
+                                if (!isDataTypeQualifier) {
+                                    int index = extractVariableArrayIndex(operand);
+                                    if (cstartswith("program.local", name)) {
+                                        asmSource->programLocalArraySize = MAX(asmSource->programLocalArraySize, index+1);
+                                    }
+                                    else if (cstartswith("program.env", name)) {
+                                        asmSource->programEnvArraySize = MAX(asmSource->programEnvArraySize, index+1);
+                                    }
+                                }
+                                ArrayBuffer_putString(result, "%s%s%s", sign, reservedGLNames[i].replace, name + strlen(reservedGLNames[i].name));
+                            }
                         }
                         else if (reservedGLNames[i].suffixUnit) {
                             int index = MAX(extractVariableArrayIndex(operand), 0);
@@ -292,7 +311,7 @@ static void parseDataTypeQualifier(int type, char* line, ASMSource* asmSource, A
                 if (type == TYPE_QUALIFIER_PARAM) {
                     if (strstr(elementValue, "..")) {
                         ArrayBuffer string = {0};
-                        parseInstOperand(elementValue, asmSource, &string);
+                        parseInstOperand(elementValue, asmSource, true, &string);
                         ArrayBuffer_put(&string, '\0');
                         ArrayList strings = {0};
                         extractInstOperands(string.buffer, &strings);
@@ -303,14 +322,14 @@ static void parseDataTypeQualifier(int type, char* line, ASMSource* asmSource, A
                     }
                     else {
                         ArrayBuffer string = {0};
-                        parseInstOperand(elementValue, asmSource, &string);
+                        parseInstOperand(elementValue, asmSource, true, &string);
                         ArrayBuffer_put(&string, '\0');
                         ArrayList_add(&variable->uniforms, parseARBUniform(string.buffer));
                     }
                 }
                 else {
                     if (i > 0) ArrayBuffer_putString(result, ", ");
-                    parseInstOperand(elementValue, asmSource, result);
+                    parseInstOperand(elementValue, asmSource, true, result);
                 }
             }
             if (result) ArrayBuffer_put(result, ')');
@@ -320,20 +339,20 @@ static void parseDataTypeQualifier(int type, char* line, ASMSource* asmSource, A
             if (type == TYPE_QUALIFIER_PARAM) {
                 ArrayBuffer string = {0};
                 ArrayBuffer_putString(&string, "vec4(");
-                parseInstOperand(operand, asmSource, &string);
+                parseInstOperand(operand, asmSource, true, &string);
                 ArrayBuffer_put(&string, ')');
                 ArrayBuffer_put(&string, '\0');
                 ArrayList_add(&variable->uniforms, parseARBUniform(string.buffer));
             }
             else if (type == TYPE_QUALIFIER_OUTPUT || type == TYPE_QUALIFIER_ALIAS) {
                 ArrayBuffer string = {0};
-                parseInstOperand(operand, asmSource, &string);
+                parseInstOperand(operand, asmSource, true, &string);
                 ArrayBuffer_put(&string, '\0');
                 variable->value = string.buffer;
             }
             else {
                 ArrayBuffer_putString(result, " = vec4(");
-                parseInstOperand(operand, asmSource, result);
+                parseInstOperand(operand, asmSource, true, result);
                 ArrayBuffer_put(result, ')');
             }
         }
@@ -443,7 +462,7 @@ static void iterateASMCodeLines(ArrayMap* instructionMap, ASMSource* asmSource, 
         }
         if (*chr == '\n') *chr = '\t';
 
-        if (isupper(*chr) || (wordStart != -1 && isdigit(*chr))) {
+        if (isupper(*chr) || (wordStart != -1 && (isdigit(*chr) || *chr == '_'))) {
             if (wordStart == -1) wordStart = chr - asmString;
         }
         else if (wordStart != -1) {
@@ -478,10 +497,23 @@ static void iterateASMCodeLines(ArrayMap* instructionMap, ASMSource* asmSource, 
                 break;
             }
             else if (strcmp(word, "OPTION") == 0) {
-                println("gladio: unimplemented statement OPTION: %s", chr + 1);
+                const char* option = chr + 1;
+                if (strcmp(option, "ARB_position_invariant") == 0) {
+                    BITMASK_SET(asmSource->options, ARB_OPTION_POSITION_INVARIANT);
+                }
+                else println("gladio: unimplemented statement OPTION: %s", option);
             }
             else {
+                char* underline = strchr(word, '_');
+                uint8_t saturate = 0;
+                if (underline) {
+                    underline[0] = '\0';
+                    if (cstartswith("SAT", underline + 1)) saturate = 1;
+                    else if (cstartswith("SSAT", underline + 1)) saturate = 2;
+                }
+
                 void* value = ArrayMap_get(instructionMap, word);
+                if (underline) underline[0] = '_';
                 uint64_t inst = (uint64_t)value;
                 *chr = oldChar;
 
@@ -492,7 +524,7 @@ static void iterateASMCodeLines(ArrayMap* instructionMap, ASMSource* asmSource, 
                 for (int i = 0; i < operands.size; i++) {
                     ArrayBuffer string = {0};
                     char* old;
-                    parseInstOperand(old = operands.elements[i], asmSource, &string);
+                    parseInstOperand(old = operands.elements[i], asmSource, false, &string);
                     ArrayBuffer_put(&string, '\0');
                     operands.elements[i] = string.buffer;
                     free(old);
@@ -506,7 +538,7 @@ static void iterateASMCodeLines(ArrayMap* instructionMap, ASMSource* asmSource, 
                 if (dstType) {
                     dstMask[0] = '.';
                 }
-                else dstType = "";
+                else dstType = "vec4";
 
                 checkSourceSwizzle(&operands);
 
@@ -639,6 +671,13 @@ static void iterateASMCodeLines(ArrayMap* instructionMap, ASMSource* asmSource, 
                         break;
                 }
 
+                if (saturate == 1) {
+                    ArrayBuffer_putString(shaderCode, "%s = clamp(%s, 0.0, 1.0);\n", dst, dst);
+                }
+                else if (saturate == 2) {
+                    ArrayBuffer_putString(shaderCode, "%s = clamp(%s, -1.0, 1.0);\n", dst, dst);
+                }
+
                 freeoperands:
                 ArrayList_free(&operands, true);
             }
@@ -657,6 +696,31 @@ static void iterateASMCodeLines(ArrayMap* instructionMap, ASMSource* asmSource, 
     free(asmString);
 }
 
+static void injectProgramParameterVariable(ASMSource* asmSource, char uniformType, ArrayBuffer* headCode) {
+    ARBVariable* variable = calloc(1, sizeof(ARBVariable));
+    variable->type = TYPE_QUALIFIER_PARAM;
+
+    if (uniformType == ARB_UNIFORM_TYPE_PROGRAM_LOCAL) {
+        variable->name = strdup("gd_ProgramLocal");
+        variable->arraySize = asmSource->programLocalArraySize;
+    }
+    else if (uniformType == ARB_UNIFORM_TYPE_PROGRAM_ENV) {
+        variable->name = strdup("gd_ProgramEnv");
+        variable->arraySize = asmSource->programEnvArraySize;
+    }
+
+    for (int i = 0; i < variable->arraySize; i++) {
+        ARBUniform* uniform = calloc(1, sizeof(ARBUniform));
+        uniform->location = -1;
+        uniform->type = uniformType;
+        uniform->index = i;
+        ArrayList_add(&variable->uniforms, uniform);
+    }
+    ArrayMap_put(&asmSource->variables, variable->name, variable);
+
+    ArrayBuffer_putString(headCode, "uniform vec4 %s%d[%d];\n", variable->name, indexOfGLTarget(asmSource->type), variable->arraySize);
+}
+
 static void convertASMSource(GLenum type, ASMSource* asmSource, ArrayBuffer* shaderCode) {
     ArrayMap instructionMap = {0};
     getInstructionMap(&instructionMap);
@@ -666,8 +730,17 @@ static void convertASMSource(GLenum type, ASMSource* asmSource, ArrayBuffer* sha
 
     iterateASMCodeLines(&instructionMap, asmSource, shaderCode);
 
-    if (type == GL_FRAGMENT_PROGRAM_ARB) {
-        ArrayBuffer_putString(shaderCode, "applyAlphaTest(gd_FragColor.a);\n");
+    if (type == GL_VERTEX_PROGRAM_ARB) {
+        if (asmSource->options & ARB_OPTION_POSITION_INVARIANT) {
+            ArrayBuffer_putString(shaderCode, "gl_Position = gd_ModelViewProjectionMatrix * gd_Vertex;\n");
+        }
+    }
+    else if (type == GL_FRAGMENT_PROGRAM_ARB) {
+        ArrayBuffer_putString(shaderCode,
+            "#if GD_ALPHA_TEST\n"
+                "applyAlphaTest(gd_FragColor.a);\n"
+            "#endif\n"
+        );
     }
     ArrayBuffer_putString(shaderCode, "}\n");
     ArrayBuffer_put(shaderCode, '\0');
@@ -690,6 +763,14 @@ static void convertASMSource(GLenum type, ASMSource* asmSource, ArrayBuffer* sha
         IntArray_clear(&asmSource->genericAttribs);
     }
 
+    if (asmSource->programLocalArraySize > 0) {
+        injectProgramParameterVariable(asmSource, ARB_UNIFORM_TYPE_PROGRAM_LOCAL, &headCode);
+    }
+
+    if (asmSource->programEnvArraySize > 0) {
+        injectProgramParameterVariable(asmSource, ARB_UNIFORM_TYPE_PROGRAM_ENV, &headCode);
+    }
+
     if (headCode.size > 0) {
         ArrayBuffer_putString(&headCode, shaderCode->buffer);
         ArrayBuffer_put(&headCode, '\0');
@@ -699,14 +780,21 @@ static void convertASMSource(GLenum type, ASMSource* asmSource, ArrayBuffer* sha
     }
 }
 
-ARBProgram* ARBProgram_create() {
-    GLX_CONTEXT_LOCK();
+static ARBProgram* createNamedARBProgram(GLuint id) {
+    if (id >= maxProgramId) maxProgramId = id + 1;
     ARBProgram* program = calloc(1, sizeof(ARBProgram));
-    program->id = maxProgramId++;
-    program->threadId = currentThreadId();
+    program->id = id;
+    program->contextId = currentRenderer->contextId;
     SparseArray_put(currentRenderer->clientState.arbPrograms, program->id, program);
-    GLX_CONTEXT_UNLOCK();
     return program;
+}
+
+GLuint ARBProgram_create() {
+    GLX_CONTEXT_LOCK();
+    GLuint id = maxProgramId;
+    createNamedARBProgram(id);
+    GLX_CONTEXT_UNLOCK();
+    return id;
 }
 
 ARBProgram* ARBProgram_get(GLuint programId) {
@@ -722,10 +810,12 @@ ARBProgram* ARBProgram_getBound(GLenum target) {
 }
 
 void ARBProgram_bind(GLenum target, GLuint programId) {
+    ARBProgram* program = NULL;
+    if (programId == 0) goto end;
     GLX_CONTEXT_LOCK();
-    ARBProgram* program = SparseArray_get(currentRenderer->clientState.arbPrograms, programId);
+    program = SparseArray_get(currentRenderer->clientState.arbPrograms, programId);
+    if (!program) program = createNamedARBProgram(programId);
     GLX_CONTEXT_UNLOCK();
-    if (!program) program = ARBProgram_create();
 
     if (program) {
         if (target == GL_VERTEX_PROGRAM_ARB) {
@@ -738,6 +828,7 @@ void ARBProgram_bind(GLenum target, GLuint programId) {
         }
     }
 
+end:
     currentRenderer->clientState.arbProgram[indexOfGLTarget(target)] = program;
 }
 
@@ -821,11 +912,10 @@ static void setUniformValueAt(ARBProgram* program, char type, int index, GLfloat
 
 void ARBProgram_setEnvParameter(GLenum target, GLuint index, GLfloat x, GLfloat y, GLfloat z, GLfloat w) {
     GLX_CONTEXT_LOCK();
-    int threadId = currentThreadId();
     SparseArray* programs = currentRenderer->clientState.arbPrograms;
     for (int i = 0; i < programs->size; i++) {
         ARBProgram* program = programs->entries[i].value;
-        if (program->threadId == threadId && program->type == target) {
+        if (program->contextId == currentRenderer->contextId && program->type == target) {
             setUniformValueAt(program, ARB_UNIFORM_TYPE_PROGRAM_ENV, index, x, y, z, w);
         }
     }

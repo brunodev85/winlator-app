@@ -14,6 +14,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Enumeration;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
@@ -152,6 +153,33 @@ public abstract class ZipUtils {
                 if (match && !entry.isDirectory() && !entry.isUnixSymlink()) {
                     try (InputStream inStream = zipFile.getInputStream(entry);
                         BufferedOutputStream outStream = new BufferedOutputStream(dataOutputStream, StreamUtils.BUFFER_SIZE)) {
+                        if (!StreamUtils.copy(inStream, outStream)) return null;
+                    }
+
+                    return dataOutputStream.toByteArray();
+                }
+            }
+
+            zipFile.close();
+            return null;
+        }
+        catch (Exception e) {
+            return null;
+        }
+    }
+
+    public static byte[] readFirst(File source, AtomicReference<String> outfilename) {
+        try {
+            ByteArrayOutputStream dataOutputStream = new ByteArrayOutputStream();
+
+            ZipFile zipFile = new ZipFile(source);
+            Enumeration<ZipArchiveEntry> entries = zipFile.getEntries();
+            while (entries.hasMoreElements()) {
+                ZipArchiveEntry entry = entries.nextElement();
+                if (!entry.isDirectory() && !entry.isUnixSymlink()) {
+                    if (outfilename != null) outfilename.set(entry.getName());
+                    try (InputStream inStream = zipFile.getInputStream(entry);
+                         BufferedOutputStream outStream = new BufferedOutputStream(dataOutputStream, StreamUtils.BUFFER_SIZE)) {
                         if (!StreamUtils.copy(inStream, outStream)) return null;
                     }
 

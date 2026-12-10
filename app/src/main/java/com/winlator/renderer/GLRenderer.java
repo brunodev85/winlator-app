@@ -23,6 +23,7 @@ import com.winlator.widget.XServerView;
 import com.winlator.xserver.Cursor;
 import com.winlator.xserver.Decoration;
 import com.winlator.xserver.Drawable;
+import com.winlator.xserver.ChildDrawable;
 import com.winlator.xserver.Pointer;
 import com.winlator.xserver.ScreenInfo;
 import com.winlator.xserver.Window;
@@ -232,6 +233,11 @@ public class GLRenderer implements GLSurfaceView.Renderer, WindowManager.OnWindo
 
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, quadVertices.count());
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0);
+
+            ChildDrawable childDrawable = drawable.getChildDrawable();
+            if (childDrawable != null) {
+                renderWindowDrawable(childDrawable.drawable, x + childDrawable.x, y + childDrawable.y, transparent, fullscreenTransformation);
+            }
         }
     }
 

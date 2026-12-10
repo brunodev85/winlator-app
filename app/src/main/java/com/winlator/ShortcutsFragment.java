@@ -26,6 +26,9 @@ import com.winlator.contentdialog.CreateFolderDialog;
 import com.winlator.contentdialog.ShortcutSettingsDialog;
 import com.winlator.core.AppUtils;
 import com.winlator.core.ArrayUtils;
+import com.winlator.core.FileUtils;
+import com.winlator.core.WineUtils;
+import com.winlator.win32.MSLink;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -95,6 +98,15 @@ public class ShortcutsFragment extends BaseFileManagerFragment<Shortcut> {
 
         clipboard = new Clipboard(files, cutMode);
         pasteButton.setVisibility(View.VISIBLE);
+    }
+
+    private void openFileLocation(Shortcut shortcut) {
+        MSLink.LinkInfo linkInfo = MSLink.extractLinkInfo(shortcut.getLinkFile());
+        if (linkInfo == null) return;
+
+        MainActivity activity = (MainActivity)getActivity();
+        String startPath = FileUtils.getDirname(WineUtils.dosToUnixPath(linkInfo.targetPath, shortcut.container));
+        activity.showFragment(new ContainerFileManagerFragment(shortcut.container.id, startPath));
     }
 
     @Override
@@ -206,6 +218,9 @@ public class ShortcutsFragment extends BaseFileManagerFragment<Shortcut> {
                             shortcut.remove();
                             refreshContent();
                         });
+                        break;
+                    case R.id.menu_item_file_location:
+                        openFileLocation(shortcut);
                         break;
                 }
                 return true;

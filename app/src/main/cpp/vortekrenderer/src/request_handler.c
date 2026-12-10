@@ -838,7 +838,9 @@ void vt_handle_vkDestroyShaderModule(VkContext* context) {
     VkDevice device = VkObject_fromId(deviceId);
     ShaderModule* shaderModule = VkObject_fromId(shaderModuleId);
 
-    destroyVkObject(VK_OBJECT_TYPE_SHADER_MODULE, device, shaderModule);
+    if (!AsyncPipelineManager_markVkObjectAsDestroyed(&context->asyncPipelineManager, shaderModule)) {
+        destroyVkObject(VK_OBJECT_TYPE_SHADER_MODULE, device, shaderModule);
+    }
 }
 
 void vt_handle_vkCreatePipelineCache(VkContext* context) {
@@ -899,11 +901,11 @@ void vt_handle_vkMergePipelineCaches(VkContext* context) {
 }
 
 void vt_handle_vkCreateGraphicsPipelines(VkContext* context) {
-    AsyncPipelineCreator_createGraphicsPipelines(context);
+    AsyncPipelineManager_createGraphicsPipelines(context);
 }
 
 void vt_handle_vkCreateComputePipelines(VkContext* context) {
-    AsyncPipelineCreator_createComputePipelines(context);
+    AsyncPipelineManager_createComputePipelines(context);
 }
 
 void vt_handle_vkDestroyPipeline(VkContext* context) {
@@ -912,7 +914,7 @@ void vt_handle_vkDestroyPipeline(VkContext* context) {
 
     vt_unserialize_vkDestroyPipeline((VkDevice)&deviceId, (VkPipeline)&pipelineId, NULL, context->inputBuffer, &context->memoryPool);
     VkDevice device = VkObject_fromId(deviceId);
-    VkPipeline pipeline = VkObject_fromId(pipelineId);
+    VkPipeline pipeline = AsyncPipelineManager_getHandle(&context->asyncPipelineManager, pipelineId);
 
     vulkanWrapper.vkDestroyPipeline(device, pipeline, NULL);
 }
@@ -3447,6 +3449,7 @@ void vt_handle_vkGetShaderModuleIdentifierEXT(VkContext* context) {
 
     if (!shaderModule->module) {
         VkShaderModuleCreateInfo createInfo = {0};
+        createInfo.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
         createInfo.codeSize = shaderModule->codeSize;
         createInfo.pCode = shaderModule->code;
         vulkanWrapper.vkGetShaderModuleCreateInfoIdentifier(device, &createInfo, &identifier);

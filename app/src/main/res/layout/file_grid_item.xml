@@ -10,16 +10,17 @@
         android:layout_height="186dp"
         android:clickable="true"
         android:focusable="true"
-        android:padding="16dp"
+        android:paddingLeft="16dp"
+        android:paddingRight="16dp"
         android:layout_margin="2dp"
         android:orientation="vertical"
-        android:gravity="center_horizontal"
+        android:gravity="center"
         android:background="@drawable/file_grid_item_background">
 
         <ImageView
             android:id="@+id/ImageView"
-            android:layout_width="58dp"
-            android:layout_height="58dp"
+            android:layout_width="60dp"
+            android:layout_height="60dp"
             android:layout_marginBottom="8dp" />
 
         <TextView
@@ -41,7 +42,7 @@
 
         <LinearLayout
             android:layout_width="wrap_content"
-            android:layout_height="match_parent"
+            android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="center_vertical"
             android:layout_marginTop="8dp">

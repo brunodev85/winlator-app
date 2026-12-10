@@ -12,6 +12,7 @@
 #include "gl_buffer.h"
 #include "gl_client_state.h"
 #include "gl_query.h"
+#include "gl_color_swap.h"
 
 #define MODEL_VIEW_MATRIX_INDEX 0
 #define PROJECTION_MATRIX_INDEX 1
@@ -117,10 +118,14 @@ typedef struct GLState {
         bool smooth;
     } point;
 
+    struct {
+        float ambient[4];
+        bool twoSide;
+        bool localViewer;
+    } lightModel;
+
     float color[4];
     float normal[3];
-    float lightModelAmbient[4];
-    bool lightModelTwoSide;
     float texCoords[MAX_TEXTURES][4];
     TexEnv texEnv[MAX_TEXTURES];
     uint8_t enabledTextures[MAX_TEXTURES];
@@ -160,10 +165,13 @@ typedef struct GLRenderer {
     uint32_t frameCount;
 
     PixelReadCache* pixelReadCache;
+    ShaderMaterial* activeMaterial;
+
+    GLColorSwap* colorSwap;
 } GLRenderer;
 
 extern void GLRenderer_initOnEGLContext(GLRenderer* renderer);
-extern bool GLRenderer_useARBProgram(GLRenderer* renderer, bool fullUpdate);
+extern void GLRenderer_useARBProgram(GLRenderer* renderer);
 extern void GLRenderer_drawImmediate(GLRenderer* renderer);
 extern void GLRenderer_beginImmediate(GLRenderer* renderer, GLenum mode);
 extern void GLRenderer_endImmediate(GLRenderer* renderer);
@@ -172,9 +180,6 @@ extern float* GLRenderer_getCurrentMatrix(GLRenderer* renderer);
 extern void GLRenderer_pushMatrix(GLRenderer* renderer);
 extern void GLRenderer_popMatrix(GLRenderer* renderer);
 extern void GLRenderer_addVertex(GLRenderer* renderer, GLfloat x, GLfloat y, GLfloat z, GLfloat w);
-extern void GLRenderer_setCurrentAttrib(GLRenderer* renderer, int arrayIdx, const float* newValue);
-extern void GLRenderer_prepareBatchArrays(GLRenderer* renderer, int addedVertices);
-extern void GLRenderer_reserveBatchVertices(GLRenderer* renderer, int addedVertices);
 extern void GLRenderer_addArrayElement(GLRenderer* renderer, int index);
 extern void GLRenderer_setCapabilityState(GLRenderer* renderer, GLenum cap, bool state, int index);
 extern void GLRenderer_setMaterialParams(GLRenderer* renderer, GLenum face, GLenum pname, void* params);

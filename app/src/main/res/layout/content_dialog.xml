@@ -40,11 +40,13 @@
     </LinearLayout>
 
     <LinearLayout
+        android:id="@+id/LLMessageBox"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:layout_marginBottom="8dp">
+        android:layout_marginBottom="8dp"
+        android:visibility="gone">
 
         <ImageView
             android:id="@+id/IVMessageIcon"
@@ -52,14 +54,13 @@
             android:layout_height="50dp"
             app:tint="?attr/colorPrimaryVariant"
             android:layout_marginRight="16dp"
-            android:visibility="gone" />
+            android:visibility="gone"/>
 
         <TextView
             android:id="@+id/TVMessage"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textSize="18sp"
-            android:visibility="gone" />
+            android:textSize="18sp" />
     </LinearLayout>
 
     <EditText
