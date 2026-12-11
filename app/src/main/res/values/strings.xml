@@ -303,6 +303,8 @@
     <string name="enable_background_wakelock">Enable wakelock when the device is locked</string>
     <string name="enable_background_wakelock_tooltip">Avoid issues when returning after unlocking the device.</string>
     <string name="capture_pointer_on_external_mouse">Capture pointer on external mouse</string>
+    <string name="mouse_acceleration">Mouse acceleration</string>
+    <string name="acceleration_amount">Acceleration amount</string>
     <string name="there_are_no_items_to_download">There are no items to download</string>
     <string name="enable_direct_rendering">Enable direct rendering</string>
     <string name="d3d_feature_level">D3D Feature Level</string>
