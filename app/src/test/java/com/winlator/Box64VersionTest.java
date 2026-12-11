@@ -33,4 +33,45 @@ public class Box64VersionTest {
     @Test public void nullVersionIsNotKnown() {
         assertFalse(SettingsFragment.isKnownBox64Version(null, Arrays.asList("0.4.4"), Arrays.asList("0.4.5")));
     }
+
+    // The breaking-change floor: unset floor never forces, below-floor bumps up, at/above stays
+    @Test public void unsetFloorKeepsAnyPick() {
+        assertEquals("0.3.6", SettingsFragment.enforceMinBox64Version("0.3.6", ""));
+    }
+
+    @Test public void pickBelowFloorBumpsToFloor() {
+        assertEquals("0.4.4", SettingsFragment.enforceMinBox64Version("0.3.6", "0.4.4"));
+    }
+
+    @Test public void pickAtFloorStays() {
+        assertEquals("0.4.4", SettingsFragment.enforceMinBox64Version("0.4.4", "0.4.4"));
+    }
+
+    @Test public void pickAboveFloorStays() {
+        assertEquals("0.4.5", SettingsFragment.enforceMinBox64Version("0.4.5", "0.4.4"));
+    }
+
+    @Test public void customSuffixComparesByNumericPart() {
+        assertEquals("0.4.4-custom", SettingsFragment.enforceMinBox64Version("0.4.4-custom", "0.4.4"));
+    }
+
+    @Test public void twoDigitSegmentOrdersNumerically() {
+        assertTrue(SettingsFragment.compareVersions("0.4.10", "0.4.9") > 0);
+    }
+
+    @Test public void shorterVersionPadsWithZero() {
+        assertTrue(SettingsFragment.compareVersions("0.4", "0.4.1") < 0);
+    }
+
+    @Test public void newerMajorBeatsOlder() {
+        assertTrue(SettingsFragment.compareVersions("1.0", "0.9") > 0);
+    }
+
+    @Test public void nonNumericSegmentComparesAsZero() {
+        assertEquals(0, SettingsFragment.compareVersions("custom", "0"));
+    }
+
+    @Test public void tenDigitSegmentCapsInsteadOfOverflow() {
+        assertEquals(0, SettingsFragment.compareVersions("9999999999", "999999999"));
+    }
 }

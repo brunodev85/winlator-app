@@ -510,16 +510,49 @@ public class SettingsFragment extends Fragment {
         }
     }
 
+    // Escape hatch for breaking changes: raise this and every stored pick below it bumps up on
+    // the next app update. "" = no version is known broken, so every pick is kept.
+    private static final String MIN_BOX64_VERSION = "";
+
     public static void resetPreferenceVersions(AppCompatActivity activity) {
         SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(activity);
         SharedPreferences.Editor editor = preferences.edit();
         String box64Version = preferences.getString("box64_version", DefaultVersion.BOX64);
+        box64Version = enforceMinBox64Version(box64Version, MIN_BOX64_VERSION);
         if (!isRunnableBox64(box64Version, activity)) {
             editor.putString("box64_version", DefaultVersion.BOX64);
         }
         editor.remove("current_box64_version");
         editor.remove("current_graphics_driver");
         editor.apply();
+    }
+
+    static String enforceMinBox64Version(String version, String floor) {
+        if (floor.isEmpty()) return version;
+        return compareVersions(version, floor) < 0 ? floor : version;
+    }
+
+    // Compares dotted numeric versions ("0.4.10" > "0.4.9"); a non-digit suffix like "0.4.4-custom" compares by its numeric part.
+    static int compareVersions(String a, String b) {
+        String[] aParts = a.split("\\.");
+        String[] bParts = b.split("\\.");
+        int count = Math.max(aParts.length, bParts.length);
+        for (int i = 0; i < count; i++) {
+            int result = Integer.compare(
+                parseSegment(i < aParts.length ? aParts[i] : ""),
+                parseSegment(i < bParts.length ? bParts[i] : "")
+            );
+            if (result != 0) return result;
+        }
+        return 0;
+    }
+
+    private static int parseSegment(String segment) {
+        int end = 0;
+        while (end < segment.length() && Character.isDigit(segment.charAt(end))) end++;
+        if (end == 0) return 0;
+        if (end > 9) end = 9; // cap absurd digit runs below Integer.MAX_VALUE
+        return Integer.parseInt(segment.substring(0, end));
     }
 
     private static boolean isRunnableBox64(String version, Context context) {
