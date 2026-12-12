@@ -3,6 +3,12 @@
         "name" : "Programs",
         "children" : [
             {
+                "name" : "Ajay Prefix Pro v1.9 Downloader",
+                "path" : "Z:/opt/apps/Ajay_Prefix_Downloader/Ajay Prefix Pro v1.9 Downloader.bat",
+                "iconLocation" : "shell32.dll",
+                "iconIndex" : -25
+            },
+            {
                 "name" : "7-Zip",
                 "path" : "Z:/opt/apps/7-Zip/7zFM.exe"
             },
@@ -87,4 +93,4 @@
             }
         ]
     }
-]
+        ]
