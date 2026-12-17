@@ -47,14 +47,20 @@ public class VortekRendererComponent extends EnvironmentComponent implements Con
         public String libvulkanPath = null;
         public boolean asyncPipelineCreation = true;
 
+        static String[] parseExposedDeviceExtensions(KeyValueSet config) {
+            if (config == null) return null;
+            String exposedDeviceExtensions = config.get("exposedDeviceExtensions", "all");
+            if (!exposedDeviceExtensions.isEmpty() && !exposedDeviceExtensions.equals("all")) {
+                return exposedDeviceExtensions.split(":");
+            }
+            return null;
+        }
+
         public static Options fromKeyValueSet(Context context, KeyValueSet config) {
             if (config == null || config.isEmpty()) return new Options();
 
             Options options = new Options();
-            String exposedDeviceExtensions = config.get("exposedDeviceExtensions", "all");
-            if (!exposedDeviceExtensions.isEmpty() && !exposedDeviceExtensions.equals("all")) {
-                options.exposedDeviceExtensions = exposedDeviceExtensions.split("\\|");
-            }
+            options.exposedDeviceExtensions = parseExposedDeviceExtensions(config);
 
             String vkMaxVersion = config.get("vkMaxVersion", VortekConfigDialog.DEFAULT_VK_MAX_VERSION);
             if (!vkMaxVersion.equals(VortekConfigDialog.DEFAULT_VK_MAX_VERSION)) {
