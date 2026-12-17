@@ -60,7 +60,7 @@ typedef struct ExtraDataRequest {
     int size;
 } ExtraDataRequest;
 
-extern VkContext* createVkContext(JNIEnv *env, jobject obj, int clientFd, jobject options);
+extern VkContext* createVkContext(JNIEnv *env, jobject obj, int clientFd, int requestLength, jobject options);
 extern void destroyVkContext(JNIEnv *env, VkContext* context);
 extern bool handleExtraDataRequest(VkContext* context, uint16_t requestId, int requestLength);
 
