@@ -71,6 +71,7 @@ static void* requestHandlerThread(void* param) {
 
             HandleRequestFunc handleRequestFunc = getHandleRequestFunc(requestCode);
             if (handleRequestFunc) handleRequestFunc(context);
+            else println("vortek: dropping unknown request code %d", requestCode);
         }
 
         mp_free(&context->memoryPool);
