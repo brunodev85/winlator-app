@@ -116,7 +116,37 @@ static bool setupRingBuffers(VkContext* context) {
     return true;
 }
 
-VkContext* createVkContext(JNIEnv* env, jobject obj, int clientFd, jobject options) {
+static bool readAndCheckProtocolVersion(int clientFd, int requestLength) {
+    if (requestLength == 0) {
+        // Wordless client from before the version word existed; keep old guests working.
+        println("vortek: client sent no protocol version (host version %d)", VORTEK_PROTOCOL_VERSION);
+        return true;
+    }
+    if (requestLength < (int)sizeof(int32_t) || requestLength > VORTEK_HELLO_BODY_MAX_BYTES) {
+        println("vortek: refusing create-context hello with invalid length %d (expected 0 or %zu..%d)",
+                requestLength, sizeof(int32_t), VORTEK_HELLO_BODY_MAX_BYTES);
+        return false;
+    }
+
+    uint8_t helloBody[VORTEK_HELLO_BODY_MAX_BYTES];
+    if (sock_read(clientFd, helloBody, requestLength) != requestLength) {
+        println("vortek: client closed before hello body arrived (%d bytes)", requestLength);
+        return false;
+    }
+
+    int32_t protocolVersion = 0;
+    memcpy(&protocolVersion, helloBody, sizeof(int32_t));
+    if (protocolVersion != VORTEK_PROTOCOL_VERSION) {
+        println("vortek: refusing client with protocol version %d (host version %d)",
+                protocolVersion, VORTEK_PROTOCOL_VERSION);
+        return false;
+    }
+    return true;
+}
+
+VkContext* createVkContext(JNIEnv* env, jobject obj, int clientFd, int requestLength, jobject options) {
+    if (!readAndCheckProtocolVersion(clientFd, requestLength)) return NULL;
+
     jobjectArray exposedDeviceExtensions = getJFieldByName(env, options, "exposedDeviceExtensions", JSIGNATURE_ARRAY_STRING).l;
 
     VkContext* context = calloc(1, sizeof(VkContext));
