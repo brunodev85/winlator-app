@@ -33,7 +33,7 @@ typedef struct GLClientState {
     SparseArray* framebuffers;
     SparseArray* queries;
 #else
-    ArrayList persistentBuffers;
+    ArraySet persistentBuffers;
     GLuint program;
 
     struct {
@@ -76,7 +76,7 @@ static inline void GLClientState_destroy(GLClientState* clientState) {
     SparseArray_free(&clientState->vertexArrays, true);
 
 #ifndef GL_SERVER
-    ArrayList_free(&clientState->persistentBuffers, false);
+    ArraySet_free(&clientState->persistentBuffers, false);
 #endif
 
     if (!clientState->usingSharedState) {

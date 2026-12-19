@@ -539,7 +539,7 @@ void prepareVertexAttribsForDraw(GLContext* context, GLsizei drawCount, void** o
             }
             GLColorSwap_run(currentRenderer->colorSwap, vertexAttrib->boundBuffer, vertexAttrib->stride, (uint64_t)pointer, drawStart, drawCount);
         }
-        else glBindBuffer(GL_ARRAY_BUFFER, vertexAttrib->boundBuffer);
+        else glBindBuffer(GL_ARRAY_BUFFER, vertexAttrib->boundBuffer ? vertexAttrib->boundBuffer->id : 0);
 
         GLRenderer_enableVertexAttribute(currentRenderer, location);
         glVertexAttribPointer(location, size, vertexAttrib->type, vertexAttrib->normalized, vertexAttrib->stride, pointer);

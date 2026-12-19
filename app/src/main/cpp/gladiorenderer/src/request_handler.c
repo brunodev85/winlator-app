@@ -273,9 +273,15 @@ void gd_handle_glBufferStorage(GLContext* context) {
     int fd = GLBuffer_allocateMemory(buffer, size);
 
     bool success = fd > 0;
-    if (success && target != GL_PIXEL_UNPACK_BUFFER) {
+    if (success) {
         GLenum usage = (flags & GL_DYNAMIC_STORAGE_BIT) ? GL_DYNAMIC_DRAW : GL_STATIC_DRAW;
-        glBufferData(target, size, NULL, usage);
+        if (target == GL_PIXEL_UNPACK_BUFFER) {
+            GLBuffer* oldArrayBuffer = GLBuffer_getBound(GL_ARRAY_BUFFER);
+            glBindBuffer(GL_ARRAY_BUFFER, buffer->id);
+            glBufferData(GL_ARRAY_BUFFER, size, NULL, usage);
+            glBindBuffer(GL_ARRAY_BUFFER, oldArrayBuffer ? oldArrayBuffer->id : 0);
+        }
+        else glBufferData(target, size, NULL, usage);
     }
 
     send_fds(context->clientFd, &fd, 1, &success, sizeof(bool));
@@ -3280,7 +3286,7 @@ void gd_handle_glVertexAttribPointer(GLContext* context) {
         vertexAttrib->normalized = normalized;
         vertexAttrib->stride = stride;
         vertexAttrib->pointer = (void*)pointer;
-        vertexAttrib->boundBuffer = arrayBuffer ? arrayBuffer->id : 0;
+        vertexAttrib->boundBuffer = arrayBuffer;
 
         if ((!arrayBuffer || size == GL_BGRA) || clientState->needsPrepareVertexAttribsForDraw) {
             clientState->needsPrepareVertexAttribsForDraw = true;

@@ -15,8 +15,10 @@ typedef struct GLVertexAttrib {
     bool normalized;
     int type;
     int size;
-    GLuint boundBuffer;
+#else
+    uint64_t baseOffset;
 #endif
+    GLBuffer* boundBuffer;
     void* pointer;
     short stride;
     bool enabled;
@@ -35,13 +37,26 @@ typedef struct GLVertexArrayObject {
     GLuint index = arrayIdx == TEXCOORD_ARRAY_INDEX ? arrayIdx + clientState->activeTexCoord : arrayIdx; \
     GLBuffer* arrayBuffer = GLBuffer_getBound(GL_ARRAY_BUFFER); \
     GLVertexAttrib* vertexAttrib = &clientState->vao->attribs[index]; \
-    vertexAttrib->stride = stride > 0 ? stride : (size * sizeofGLType(type)); \
-    vertexAttrib->pointer = !arrayBuffer ? pointer : NULL; \
+    vertexAttrib->boundBuffer = NULL; \
+    vertexAttrib->stride = 0; \
+    if (!arrayBuffer) { \
+        vertexAttrib->stride = calculateVertexAttribStride(stride, size, type); \
+        vertexAttrib->pointer = pointer; \
+        pointer = (void*)0; \
+    } \
+    else { \
+        if (arrayBuffer->mapped && arrayBuffer->persistent) { \
+            vertexAttrib->boundBuffer = arrayBuffer; \
+            vertexAttrib->stride = calculateVertexAttribStride(stride, size, type); \
+            vertexAttrib->baseOffset = (uint64_t)pointer; \
+        } \
+        vertexAttrib->pointer = NULL; \
+    } \
     ArrayBuffer_rewind(&outputBuffer); \
     ArrayBuffer_put(&outputBuffer, size); \
     ArrayBuffer_putInt(&outputBuffer, type); \
     ArrayBuffer_putInt(&outputBuffer, stride); \
-    ArrayBuffer_putInt(&outputBuffer, arrayBuffer ? (uint64_t)pointer : 0); \
+    ArrayBuffer_putInt(&outputBuffer, (uint64_t)pointer); \
     gl_send(currentGLContext->serverRing, requestCode, outputBuffer.buffer, outputBuffer.size); \
     GL_CALL_UNLOCK()
 
@@ -60,12 +75,16 @@ typedef struct GLVertexArrayObject {
         vertexAttrib->normalized = type != GL_FLOAT && type != GL_HALF_FLOAT && type != GL_DOUBLE; \
         vertexAttrib->stride = stride; \
         vertexAttrib->pointer = pointer; \
-        vertexAttrib->boundBuffer = arrayBuffer ? arrayBuffer->id : 0; \
+        vertexAttrib->boundBuffer = arrayBuffer; \
     } \
     while (0)
 
 extern void GLVertexArrayObject_setAttribState(GLClientState* clientState, GLuint index, bool enabled);
 extern void GLVertexArrayObject_setBound(GLClientState* clientState, GLuint id);
 extern void GLVertexArrayObject_delete(GLClientState* clientState, GLuint id);
+
+static inline short calculateVertexAttribStride(short stride, int size, GLenum type) {
+    return stride > 0 ? stride : MIN(4, size) * sizeofGLType(type);
+}
 
 #endif

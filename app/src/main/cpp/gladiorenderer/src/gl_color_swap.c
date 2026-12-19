@@ -61,19 +61,17 @@ GLColorSwap* GLColorSwap_create() {
     return colorSwap;
 }
 
-void GLColorSwap_run(GLColorSwap* colorSwap, GLuint bufferId, short bufStride, int bufOffset, int drawStart, int drawCount) {
+void GLColorSwap_run(GLColorSwap* colorSwap, GLBuffer* buffer, short bufStride, int bufOffset, int drawStart, int drawCount) {
     if (bufStride == 0) bufStride = sizeof(int);
-    int bufferSize = GLBuffer_getSize(bufferId);
-    if (bufferSize == 0) return;
 
     glBindBuffer(GL_ARRAY_BUFFER, colorSwap->bufferId);
-    if (bufferSize != colorSwap->bufferSize) {
-        glBufferData(GL_ARRAY_BUFFER, bufferSize, NULL, GL_DYNAMIC_DRAW);
-        colorSwap->bufferSize = bufferSize;
+    if (buffer->size != colorSwap->bufferSize) {
+        glBufferData(GL_ARRAY_BUFFER, buffer->size, NULL, GL_DYNAMIC_DRAW);
+        colorSwap->bufferSize = buffer->size;
     }
 
     int offset = drawStart * bufStride + bufOffset;
-    glBindBufferRange(GL_SHADER_STORAGE_BUFFER, 0, bufferId, offset, drawCount * bufStride);
+    glBindBufferRange(GL_SHADER_STORAGE_BUFFER, 0, buffer->id, offset, drawCount * bufStride);
     glBindBufferRange(GL_SHADER_STORAGE_BUFFER, 1, colorSwap->bufferId, offset, drawCount * bufStride);
 
     glUseProgram(colorSwap->program);
