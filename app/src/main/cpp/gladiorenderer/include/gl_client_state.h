@@ -34,7 +34,6 @@ typedef struct GLClientState {
     SparseArray* queries;
 #else
     ArraySet persistentBuffers;
-    GLuint program;
 
     struct {
         short unpackRowLength;
