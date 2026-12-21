@@ -511,7 +511,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             if (container.getHUDMode() == FrameRating.Mode.FULL.ordinal()) envVars.put("X11_WND_GPU_INFO", "1");
 
             String desktopName = shortcut != null || getIntent().hasExtra("exec_path") ? "nogui" : "shell";
-            String guestExecutable = "wine explorer /desktop="+desktopName+","+xServer.screenInfo+" "+getWineStartCommand();
+            String guestExecutable = wineInfo.loaderName()+" explorer /desktop="+desktopName+","+xServer.screenInfo+" "+getWineStartCommand();
             guestProgramLauncherComponent.setGuestExecutable(guestExecutable);
 
             envVars.putAll(container.getEnvVars());
@@ -935,7 +935,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
     private void restoreBuiltinDllFiles(final String... dlls) {
         File rootDir = rootFS.getRootDir();
-        File wineDir = new File(rootDir, rootFS.getWinePath());
+        File wineDir = new File(rootDir, "/opt/wine");
         File wineSystem32Dir = new File(wineDir, "/lib/wine/x86_64-windows");
         File wineSysWoW64Dir = new File(wineDir, "/lib/wine/i386-windows");
         File containerSystem32Dir = new File(rootDir, RootFS.WINEPREFIX+"/drive_c/windows/system32");

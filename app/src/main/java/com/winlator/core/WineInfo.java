@@ -15,27 +15,24 @@ import java.util.regex.Pattern;
 public class WineInfo implements Parcelable {
     public static final String MAIN_WINE_VERSION = "10.10";
     public static final WineInfo MAIN_WINE_INFO = new WineInfo(MAIN_WINE_VERSION);
-    private static final Pattern pattern = Pattern.compile("^wine\\-([0-9\\.]+)\\-?([0-9\\.]+)?\\-?(x86|x86_64)?$");
+    private static final Pattern pattern = Pattern.compile("^wine\\-([0-9\\.]+)\\-?([a-z0-9\\.]+)?\\-?(x86|x86_64)?$", Pattern.CASE_INSENSITIVE);
     public final String version;
     public final String subversion;
     public final String path;
+    public boolean generateWineprefix = false;
 
     public WineInfo(String version) {
-        this.version = version;
-        this.subversion = null;
-        this.path = null;
+        this(version, null, null);
+    }
+
+    private WineInfo(Parcel in) {
+        this(in.readString(), in.readString(), in.readString());
     }
 
     public WineInfo(String version, String subversion, String path) {
         this.version = version;
         this.subversion = subversion != null && !subversion.isEmpty() ? subversion : null;
         this.path = path;
-    }
-
-    private WineInfo(Parcel in) {
-        version = in.readString();
-        subversion = in.readString();
-        path = in.readString();
     }
 
     public String identifier() {
@@ -46,10 +43,23 @@ public class WineInfo implements Parcelable {
         return version+(subversion != null ? "-"+subversion : "");
     }
 
+    public String loaderName() {
+        if (this == MAIN_WINE_INFO || path == null) return "wine";
+        File wineBin64 = new File(path, "bin/wine64");
+        return wineBin64.isFile() ? "wine64" : "wine";
+    }
+
     @NonNull
     @Override
     public String toString() {
-        return "Wine "+fullVersion()+(this == MAIN_WINE_INFO ? " (Custom)" : "");
+        String suffix = "";
+        if (subversion != null) {
+            suffix = " ("+Character.toUpperCase(subversion.charAt(0))+subversion.substring(1)+")";
+        }
+        else if (this == MAIN_WINE_INFO) {
+            suffix = " (Custom)";
+        }
+        return "Wine "+version+suffix;
     }
 
     @Override
@@ -86,7 +96,12 @@ public class WineInfo implements Parcelable {
         else return MAIN_WINE_INFO;
     }
 
+    public static WineInfo fromIdentifier(String identifier, String path) {
+        Matcher matcher = pattern.matcher(identifier);
+        return matcher.find() ? new WineInfo(matcher.group(1), matcher.group(2), path) : null;
+    }
+
     public static boolean isMainWineVersion(String wineVersion) {
-        return wineVersion == null ||wineVersion.equals(MAIN_WINE_INFO.identifier());
+        return wineVersion == null || wineVersion.equals(MAIN_WINE_INFO.identifier());
     }
 }

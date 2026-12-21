@@ -16,8 +16,6 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 public abstract class WineInstaller {
     public static void generateWineprefix(WineInfo wineInfo, XEnvironment environment) {
@@ -113,6 +111,23 @@ public abstract class WineInstaller {
                 return;
             }
         }
+        else if (files.length == 2) {
+            WineInfo wineInfo = null;
+            boolean hasContainerPattern = false;
+            for (File file : files) {
+                String name = file.getName();
+                if (name.startsWith("wine-")) {
+                    wineInfo = WineInfo.fromIdentifier(name, wineDir.getPath());
+                }
+                else if (name.startsWith("container-pattern-")) {
+                    hasContainerPattern = true;
+                }
+            }
+            if (hasContainerPattern && wineInfo != null) {
+                callback.call(wineInfo);
+                return;
+            }
+        }
 
         File binDir = null;
         for (File file : files) {
@@ -148,13 +163,9 @@ public abstract class WineInstaller {
 
         final AtomicReference<WineInfo> wineInfoRef = new AtomicReference<>();
         Callback<String> debugCallback = (line) -> {
-            Pattern pattern = Pattern.compile("^wine\\-([0-9\\.]+)\\-?([0-9\\.]+)?", Pattern.CASE_INSENSITIVE);
-            Matcher matcher = pattern.matcher(line);
-            if (matcher.find()) {
-                String version = matcher.group(1);
-                String subversion = matcher.groupCount() >= 2 ? matcher.group(2) : null;
-                wineInfoRef.set(new WineInfo(version, subversion, winePath));
-            }
+            WineInfo wineInfo = WineInfo.fromIdentifier(line, winePath);
+            wineInfo.generateWineprefix = true;
+            wineInfoRef.set(wineInfo);
         };
 
         ProcessHelper.addDebugCallback(debugCallback);

@@ -233,8 +233,8 @@ public class ContainerManager {
         return null;
     }
 
-    private void copyCommonDlls(String srcName, String dstName, JSONObject commonDlls, File containerDir) throws JSONException {
-        File srcDir = new File(RootFS.find(context).getRootDir(), "/opt/wine/lib/wine/"+srcName);
+    private void copyCommonDlls(RootFS rootFS, String srcName, String dstName, JSONObject commonDlls, File containerDir) throws JSONException {
+        File srcDir = new File(rootFS.getRootDir(), rootFS.getWinePath()+"/lib/wine/"+srcName);
         JSONArray dlnames = commonDlls.getJSONArray(dstName);
 
         for (int i = 0; i < dlnames.length(); i++) {
@@ -245,27 +245,28 @@ public class ContainerManager {
     }
 
     private boolean extractContainerPatternFile(String wineVersion, File containerDir) {
-        if (WineInfo.isMainWineVersion(wineVersion)) {
-            boolean result = TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, context, "container_pattern.tzst", containerDir);
-
-            if (result) {
-                try {
-                    JSONObject commonDlls = new JSONObject(FileUtils.readString(context, "common_dlls.json"));
-                    copyCommonDlls("x86_64-windows", "system32", commonDlls, containerDir);
-                    copyCommonDlls("i386-windows", "syswow64", commonDlls, containerDir);
-                }
-                catch (JSONException e) {
-                    return false;
-                }
-            }
-
-            return result;
-        }
-        else {
-            File installedWineDir = RootFS.find(context).getInstalledWineDir();
+        boolean result;
+        RootFS rootFS = RootFS.find(context);
+        if (!WineInfo.isMainWineVersion(wineVersion)) {
+            File installedWineDir = rootFS.getInstalledWineDir();
             WineInfo wineInfo = WineInfo.fromIdentifier(context, wineVersion);
+            rootFS.setWinePath(wineInfo.path);
             File file = new File(installedWineDir, "container-pattern-"+wineInfo.fullVersion()+".tzst");
-            return TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, file, containerDir);
+            result = TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, file, containerDir);
         }
+        else result = TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, context, "container_pattern.tzst", containerDir);
+
+        if (result) {
+            try {
+                JSONObject commonDlls = new JSONObject(FileUtils.readString(context, "common_dlls.json"));
+                copyCommonDlls(rootFS, "x86_64-windows", "system32", commonDlls, containerDir);
+                copyCommonDlls(rootFS, "i386-windows", "syswow64", commonDlls, containerDir);
+            }
+            catch (JSONException e) {
+                return false;
+            }
+        }
+
+        return result;
     }
 }
