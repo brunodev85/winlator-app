@@ -56,3 +56,11 @@ void GLVertexArrayObject_delete(GLClientState* clientState, GLuint id) {
         SparseArray_remove(&clientState->vertexArrays, id);
     }
 }
+
+#ifdef GL_SERVER
+int GLVertexArrayObject_getLocation(GLClientState* clientState, int index) {
+    if (!clientState->program) return -1;
+    bool isLegacy = index < GENERIC_VERTEX_ARRAY_INDEX;
+    return isLegacy ? clientState->program->location.attributes[index] : index-GENERIC_VERTEX_ARRAY_INDEX;
+}
+#endif

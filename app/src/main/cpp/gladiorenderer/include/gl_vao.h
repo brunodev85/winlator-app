@@ -16,7 +16,8 @@ typedef struct GLVertexAttrib {
     int type;
     int size;
 #else
-    uint64_t baseOffset;
+    int startOffset;
+    int endOffset;
 #endif
     GLBuffer* boundBuffer;
     void* pointer;
@@ -48,7 +49,8 @@ typedef struct GLVertexArrayObject {
         if (arrayBuffer->mapped && arrayBuffer->persistent) { \
             vertexAttrib->boundBuffer = arrayBuffer; \
             vertexAttrib->stride = calculateVertexAttribStride(stride, size, type); \
-            vertexAttrib->baseOffset = (uint64_t)pointer; \
+            vertexAttrib->startOffset = (uint64_t)pointer; \
+            vertexAttrib->endOffset = vertexAttrib->startOffset + MIN(4, size) * sizeofGLType(type); \
         } \
         vertexAttrib->pointer = NULL; \
     } \
@@ -82,6 +84,10 @@ typedef struct GLVertexArrayObject {
 extern void GLVertexArrayObject_setAttribState(GLClientState* clientState, GLuint index, bool enabled);
 extern void GLVertexArrayObject_setBound(GLClientState* clientState, GLuint id);
 extern void GLVertexArrayObject_delete(GLClientState* clientState, GLuint id);
+
+#ifdef GL_SERVER
+extern int GLVertexArrayObject_getLocation(GLClientState* clientState, int index);
+#endif
 
 static inline short calculateVertexAttribStride(short stride, int size, GLenum type) {
     return stride > 0 ? stride : MIN(4, size) * sizeofGLType(type);
