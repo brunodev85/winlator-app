@@ -210,7 +210,6 @@ public class GLXExtension extends Extension {
         inputStream.skip(4);
 
         final int numFBConfigs = 1;
-        final int numProperties = 11;
         final int[] properties = new int[]{
             GLXEnums.GLX_FBCONFIG_ID, DEFAULT_FBCONFIG_ID,
             GLXEnums.GLX_RED_SIZE, 8,
@@ -222,8 +221,15 @@ public class GLXExtension extends Extension {
             GLXEnums.GLX_BUFFER_SIZE, 32,
             GLXEnums.GLX_DOUBLEBUFFER, 1,
             GLXEnums.GLX_DRAWABLE_TYPE, GLXEnums.GLX_WINDOW_BIT,
-            GLXEnums.GLX_RENDER_TYPE, GLXEnums.GLX_RGBA_BIT
+            GLXEnums.GLX_RENDER_TYPE, GLXEnums.GLX_RGBA_BIT,
+            GLXEnums.GLX_STEREO, 0,
+            GLXEnums.GLX_AUX_BUFFERS, 1,
+            GLXEnums.GLX_ACCUM_RED_SIZE, 0,
+            GLXEnums.GLX_ACCUM_GREEN_SIZE, 0,
+            GLXEnums.GLX_ACCUM_BLUE_SIZE, 0,
+            GLXEnums.GLX_ACCUM_ALPHA_SIZE, 0
         };
+        final int numProperties = properties.length / 2;
 
         try (XStreamLock lock = outputStream.lock()) {
             outputStream.writeByte(RESPONSE_CODE_SUCCESS);
