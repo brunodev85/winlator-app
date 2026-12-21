@@ -971,6 +971,20 @@ int GLRenderer_getParamsv(GLRenderer* renderer, GLenum pname, GLenum type, void*
                 case GL_COLOR_CLEAR_VALUE:
                     paramSize = 4 * sizeof(GLint);
                     break;
+                case GL_MAX_VIEWPORT_DIMS:
+                    paramSize = 2 * sizeof(GLint);
+                    break;
+                case GL_COMPRESSED_TEXTURE_FORMATS: {
+                    // The list length is only known at runtime, and the host
+                    // writes the whole list in one call. Sized as a single
+                    // GLint, that write runs past the caller's buffer, which is
+                    // what took the process down when the format list was
+                    // queried.
+                    GLint count = 0;
+                    glGetIntegerv(GL_NUM_COMPRESSED_TEXTURE_FORMATS, &count);
+                    if (count > 0) paramSize = (int)(count * sizeof(GLint));
+                    break;
+                }
             }
 
             switch (type) {
