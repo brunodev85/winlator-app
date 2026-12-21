@@ -441,10 +441,13 @@ void readCommandBuffer(GLContext* context) {
 
     GLClientState* clientState = &currentRenderer->clientState;
     clientState->indexStart = indexStart;
+    void* oldPointers[clientState->vao->maxEnabledAttribs];
+
     if (indexCount > 0) {
         for (int i = 0; i < clientState->vao->maxEnabledAttribs; i++) {
             GLVertexAttrib* vertexAttrib = &clientState->vao->attribs[i];
             if (vertexAttrib->enabled) {
+                oldPointers[i] = vertexAttrib->pointer;
                 short stride = vertexAttrib->stride > 0 ? vertexAttrib->stride : (vertexAttrib->size * sizeofGLType(vertexAttrib->type));
                 vertexAttrib->pointer = context->inputBuffer.buffer + context->inputBuffer.position;
                 context->inputBuffer.position += indexCount * stride;
@@ -466,8 +469,10 @@ void readCommandBuffer(GLContext* context) {
     }
     GLRenderer_endImmediate(currentRenderer);
 
-    for (int i = 0; i < clientState->vao->maxEnabledAttribs; i++) {
-        if (clientState->vao->attribs[i].enabled) clientState->vao->attribs[i].pointer = NULL;
+    if (indexCount > 0) {
+        for (int i = 0; i < clientState->vao->maxEnabledAttribs; i++) {
+            if (clientState->vao->attribs[i].enabled) clientState->vao->attribs[i].pointer = oldPointers[i];
+        }
     }
     clientState->indexStart = 0;
 }
@@ -516,8 +521,7 @@ void prepareVertexAttribsForDraw(GLContext* context, GLsizei drawCount, void** o
 
         int location = i;
         if (clientState->program) {
-            bool isLegacy = i < GENERIC_VERTEX_ARRAY_INDEX;
-            location = isLegacy ? clientState->program->location.attributes[i] : i-GENERIC_VERTEX_ARRAY_INDEX;
+            location = GLVertexArrayObject_getLocation(clientState, i);
         }
         else if (currentRenderer->activeMaterial) {
             location = currentRenderer->activeMaterial->location.attributes[i];
