@@ -94,6 +94,10 @@ void initVulkanInstance(VkContext* context, VkInstance instance, const VkApplica
     vulkanWrapper.vkGetPhysicalDeviceProperties2(physicalDevices[0], &properties2);
     context->driverID = driverProperties.driverID;
 
+    if (context->driverID == VK_DRIVER_ID_ARM_PROPRIETARY) {
+        context->presentMode = indexOfPresentMode(VK_PRESENT_MODE_IMMEDIATE_KHR);
+    }
+
     context->hasExternalMemoryFd = isExternalMemoryHandleTypeSupported(physicalDevices[0], VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT);
     context->hasExternalMemoryDMABuf = isExternalMemoryHandleTypeSupported(physicalDevices[0], VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT);
 
