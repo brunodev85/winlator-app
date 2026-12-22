@@ -14,6 +14,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.Locale;
 
 public class ExternalController implements GamepadSlot {
     public static final byte IDX_BUTTON_A = 0;
@@ -268,18 +269,24 @@ public class ExternalController implements GamepadSlot {
         }
     }
 
-    public static boolean isGameController(InputDevice device) {
-        if (device == null) return false;
-        String name = device.getName();
+    static boolean isGameController(String name, boolean virtual, int sources, int keyboardType) {
+        if (virtual) return false;
         if (name != null) {
-            String lowerName = name.toLowerCase();
+            String lowerName = name.toLowerCase(Locale.ENGLISH);
             if (lowerName.contains("uinput-fpc") || lowerName.contains("goodix_fp") || lowerName.contains("uinput-")) {
                 return false;
             }
         }
-        int sources = device.getSources();
-        return !device.isVirtual() && ((sources & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD ||
-               (sources & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK);
+        if ((sources & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD) return true;
+        // Keyboards with a Consumer Control / macro interface (e.g. Keychron, Razer) often
+        // report SOURCE_JOYSTICK alongside an alphabetic layout; keep them out of controller slots.
+        if (keyboardType == InputDevice.KEYBOARD_TYPE_ALPHABETIC) return false;
+        return (sources & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
+    }
+
+    public static boolean isGameController(InputDevice device) {
+        if (device == null) return false;
+        return isGameController(device.getName(), device.isVirtual(), device.getSources(), device.getKeyboardType());
     }
 
     public static float getCenteredAxis(MotionEvent event, int axis, int historyPos) {
