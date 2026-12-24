@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.StateListDrawable;
+import android.os.SystemClock;
 import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.View;
@@ -35,6 +36,10 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
     private boolean pointerButtonLeftEnabled = true;
     private boolean pointerButtonRightEnabled = true;
     private boolean moveCursorToTouchpoint = false;
+    private boolean simTouchScreen = false;
+    private Runnable simTouchHoldTask;
+    private Runnable simTouchReleaseTask;
+    private final SimTouchController simTouchController;
     private Finger fingerPointerButtonLeft;
     private Finger fingerPointerButtonRight;
     private float scrollAccumY = 0;
@@ -59,6 +64,60 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
                 if (requestFocus()) requestPointerCapture();
             });
         }
+
+        simTouchController = new SimTouchController(new SimTouchController.Sink() {
+            @Override
+            public void movePointer(int x, int y) {
+                xServer.injectPointerMove(x, y);
+            }
+
+            @Override
+            public void pressLeft() {
+                if (isEnabled() && pointerButtonLeftEnabled && !xServer.pointer.isButtonPressed(Pointer.Button.BUTTON_LEFT)) {
+                    xServer.injectPointerButtonPress(Pointer.Button.BUTTON_LEFT);
+                }
+            }
+
+            @Override
+            public void releaseLeft() {
+                if (xServer.pointer.isButtonPressed(Pointer.Button.BUTTON_LEFT)) {
+                    xServer.injectPointerButtonRelease(Pointer.Button.BUTTON_LEFT);
+                }
+            }
+
+            @Override
+            public void scheduleHoldArm(Runnable task, long delayMs) {
+                simTouchHoldTask = task;
+                postDelayed(task, delayMs);
+            }
+
+            @Override
+            public void cancelHoldArm() {
+                if (simTouchHoldTask != null) {
+                    removeCallbacks(simTouchHoldTask);
+                    simTouchHoldTask = null;
+                }
+            }
+
+            @Override
+            public void scheduleTapRelease(Runnable task, long delayMs) {
+                simTouchReleaseTask = task;
+                postDelayed(task, delayMs);
+            }
+
+            @Override
+            public void cancelTapRelease() {
+                if (simTouchReleaseTask != null) {
+                    removeCallbacks(simTouchReleaseTask);
+                    simTouchReleaseTask = null;
+                }
+            }
+
+            @Override
+            public long nowMs() {
+                return SystemClock.uptimeMillis();
+            }
+        });
     }
 
     private static StateListDrawable createTransparentBackground() {
@@ -153,6 +212,12 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
                 scrolling = false;
                 fingers[pointerId] = new Finger(event.getX(actionIndex), event.getY(actionIndex));
                 numFingers++;
+                if (simTouchScreen) {
+                    if (numFingers == 1) {
+                        if (isEnabled()) simTouchController.onFingerDown(fingers[pointerId].x, fingers[pointerId].y, pointerButtonLeftEnabled);
+                    }
+                    else simTouchController.onMultiFingerStart();
+                }
                 break;
             case MotionEvent.ACTION_MOVE:
                 if (event.isFromSource(InputDevice.SOURCE_MOUSE)) {
@@ -165,10 +230,16 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
                             int pointerIndex = event.findPointerIndex(i);
                             if (pointerIndex >= 0) {
                                 fingers[i].update(event.getX(pointerIndex), event.getY(pointerIndex));
-                                handleFingerMove(fingers[i]);
+                                if (simTouchScreen && numFingers == 1) {
+                                    if (isEnabled()) simTouchController.onFingerMove(fingers[i].x, fingers[i].y);
+                                }
+                                else handleFingerMove(fingers[i]);
                             }
                             else {
-                                handleFingerUp(fingers[i]);
+                                if (simTouchScreen && numFingers == 1) {
+                                    if (isEnabled()) simTouchController.onFingerUp(fingers[i].x, fingers[i].y);
+                                }
+                                else handleFingerUp(fingers[i]);
                                 fingers[i] = null;
                                 numFingers--;
                             }
@@ -180,12 +251,16 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
             case MotionEvent.ACTION_POINTER_UP:
                 if (fingers[pointerId] != null) {
                     fingers[pointerId].update(event.getX(actionIndex), event.getY(actionIndex));
-                    handleFingerUp(fingers[pointerId]);
+                    if (simTouchScreen && numFingers == 1) {
+                        if (isEnabled()) simTouchController.onFingerUp(fingers[pointerId].x, fingers[pointerId].y);
+                    }
+                    else handleFingerUp(fingers[pointerId]);
                     fingers[pointerId] = null;
                     numFingers--;
                 }
                 break;
             case MotionEvent.ACTION_CANCEL:
+                if (simTouchScreen) simTouchController.cancel();
                 for (byte i = 0; i < MAX_FINGERS; i++) fingers[i] = null;
                 numFingers = 0;
                 break;
@@ -244,14 +319,14 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
                 }
                 scrolling = true;
             }
-            else if (currDistance >= MAX_TWO_FINGERS_SCROLL_DISTANCE && !xServer.pointer.isButtonPressed(Pointer.Button.BUTTON_LEFT) &&
+            else if (!simTouchScreen && currDistance >= MAX_TWO_FINGERS_SCROLL_DISTANCE && !xServer.pointer.isButtonPressed(Pointer.Button.BUTTON_LEFT) &&
                      finger2.travelDistance() < MAX_TAP_TRAVEL_DISTANCE) {
                 pressPointerButtonLeft(finger1);
                 skipPointerMove = true;
             }
         }
 
-        if (!scrolling && numFingers <= 2 && !skipPointerMove) {
+        if (!scrolling && numFingers <= 2 && !skipPointerMove && !simTouchScreen) {
             if (moveCursorToTouchpoint && numFingers == 1) {
                 xServer.injectPointerMove(finger1.x, finger1.y);
             }
@@ -363,6 +438,27 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
 
     public void setMoveCursorToTouchpoint(boolean moveCursorToTouchpoint) {
         this.moveCursorToTouchpoint = moveCursorToTouchpoint;
+    }
+
+    public boolean isSimTouchScreen() {
+        return simTouchScreen;
+    }
+
+    public void setSimTouchScreen(boolean simTouchScreen) {
+        if (!simTouchScreen && this.simTouchScreen) simTouchController.cancel();
+        this.simTouchScreen = simTouchScreen;
+    }
+
+    @Override
+    public void setEnabled(boolean enabled) {
+        if (!enabled && simTouchScreen) simTouchController.cancel();
+        super.setEnabled(enabled);
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        simTouchController.cancel();
+        super.onDetachedFromWindow();
     }
 
     public boolean onExternalMouseEvent(MotionEvent event) {
