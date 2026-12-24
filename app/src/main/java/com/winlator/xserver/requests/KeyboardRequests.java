@@ -8,28 +8,39 @@ import com.winlator.xconnector.XOutputStream;
 import com.winlator.xconnector.XStreamLock;
 import com.winlator.xserver.Keyboard;
 import com.winlator.xserver.XClient;
+import com.winlator.xserver.errors.BadValue;
 import com.winlator.xserver.errors.XRequestError;
 
 import java.io.IOException;
 
 public abstract class KeyboardRequests {
+    static int[] getKeyboardMappingKeysyms(Keyboard keyboard, int firstKeycode, int count) throws BadValue {
+        if (firstKeycode < Keyboard.MIN_KEYCODE || count < 0 || firstKeycode + count - 1 > Keyboard.MAX_KEYCODE) {
+            throw new BadValue(firstKeycode);
+        }
+
+        int totalKeysyms = count * KEYSYMS_PER_KEYCODE;
+        int start = (firstKeycode - Keyboard.MIN_KEYCODE) * KEYSYMS_PER_KEYCODE;
+        int[] result = new int[totalKeysyms];
+        System.arraycopy(keyboard.keysyms, start, result, 0, totalKeysyms);
+        return result;
+    }
+
     public static void getKeyboardMapping(XClient client, XInputStream inputStream, XOutputStream outputStream) throws IOException, XRequestError {
-        byte firstKeycode = inputStream.readByte();
+        int firstKeycode = inputStream.readUnsignedByte();
         int count = inputStream.readUnsignedByte();
         inputStream.skip(2);
 
+        int[] mappedKeysyms = getKeyboardMappingKeysyms(client.xServer.keyboard, firstKeycode, count);
         try (XStreamLock lock = outputStream.lock()) {
             outputStream.writeByte(RESPONSE_CODE_SUCCESS);
             outputStream.writeByte(KEYSYMS_PER_KEYCODE);
             outputStream.writeShort(client.getSequenceNumber());
-            outputStream.writeInt(count);
+            outputStream.writeInt(mappedKeysyms.length);
             outputStream.writePad(24);
 
-            int i = firstKeycode - Keyboard.MIN_KEYCODE;
-            while (count != 0) {
-                outputStream.writeInt(client.xServer.keyboard.keysyms[i]);
-                count--;
-                i++;
+            for (int keysym : mappedKeysyms) {
+                outputStream.writeInt(keysym);
             }
         }
     }
