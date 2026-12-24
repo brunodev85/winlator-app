@@ -251,6 +251,7 @@
     <string name="disable_mouse_input">Disable Mouse Input</string>
     <string name="hide_mouse_cursor">Hide mouse cursor</string>
     <string name="move_cursor_to_touchpoint">Move Cursor to Touchpoint</string>
+    <string name="simulate_touch_screen">Simulate Touch Screen</string>
     <string name="dpi_font_size">DPI (Font Size)</string>
     <string name="gamepad_model">Gamepad Model</string>
     <string name="file_manager">File Manager</string>
