@@ -7,6 +7,7 @@ import com.winlator.core.Callback;
 import com.winlator.xconnector.ConnectedClient;
 import com.winlator.xconnector.XInputStream;
 import com.winlator.xconnector.XOutputStream;
+import com.winlator.xconnector.XStreamLock;
 import com.winlator.xserver.events.Event;
 
 import java.io.IOException;
@@ -51,7 +52,12 @@ public class XClient extends ConnectedClient implements XResourceManager.OnResou
     }
 
     public void sendEvent(Event event) {
-        try {
+        // Read the sequence number while holding the output stream lock. Events can be sent
+        // from other threads (e.g. injected input) while this client's requests are being
+        // handled; reading it before taking the lock lets an event go out stamped with an
+        // older sequence number than a reply already written, which makes xcb treat it as a
+        // 16-bit wrap and Xlib abort with "XIO: fatal IO error 0 (Success)".
+        try (XStreamLock lock = outputStream.lock()) {
             event.send(sequenceNumber, outputStream);
         }
         catch (IOException e) {
