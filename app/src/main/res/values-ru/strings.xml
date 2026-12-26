@@ -303,4 +303,6 @@
     <string name="present_mode">Режим презентации</string>
     <string name="async_pipeline_creation">Асинхронное создание конвейера</string>
     <string name="file_location">Расположение файла</string>
+    <string name="create_shortcut">Создать ярлык</string>
+    <string name="shortcut_created">Ярлык создан</string>
 </resources>

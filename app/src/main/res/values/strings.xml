@@ -369,4 +369,6 @@
     <string name="present_mode">Present Mode</string>
     <string name="async_pipeline_creation">Async pipeline creation</string>
     <string name="file_location">File Location</string>
+    <string name="create_shortcut">Create Shortcut</string>
+    <string name="shortcut_created">Shortcut created</string>
 </resources>

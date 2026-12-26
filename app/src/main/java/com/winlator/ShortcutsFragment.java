@@ -199,6 +199,7 @@ public class ShortcutsFragment extends BaseFileManagerFragment<Shortcut> {
             Menu menu = listItemMenu.getMenu();
             menu.findItem(R.id.menu_item_rename).setVisible(false);
             menu.findItem(R.id.menu_item_add_favorite).setVisible(false);
+            menu.findItem(R.id.menu_item_create_shortcut).setVisible(false);
             menu.findItem(R.id.menu_item_info).setVisible(false);
 
             listItemMenu.setOnMenuItemClickListener((menuItem) -> {
