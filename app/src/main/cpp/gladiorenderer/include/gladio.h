@@ -190,6 +190,8 @@ static inline int getGLCallParamsCount(GLenum pname, bool* isColor) {
         case GL_POSITION:
         case GL_PATCH_DEFAULT_OUTER_LEVEL:
         case GL_TEXTURE_SWIZZLE_RGBA:
+        case GL_OBJECT_PLANE:
+        case GL_EYE_PLANE:
             return 4;
         case GL_AMBIENT:
         case GL_DIFFUSE:

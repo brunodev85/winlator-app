@@ -30,9 +30,9 @@ static void setupMaterial(ShaderMaterial* material, MaterialOptions* options) {
         material->location.textureMatrix = glGetUniformLocation(material->program, "gd_TextureMatrix");
 
         const char* texEnvStructNames[] = {"mode", "color", "combineRGBA", "rgbaScale", "sourceRGBA", "operandRGBA", "lodBias"};
-        for (int i = 0; i < MAX_TEXTURES; i++) {
+        for (int i = 0, j; i < MAX_TEXTURES; i++) {
             material->location.texture[i] = -1;
-            for (int j = 0; j < ARRAY_SIZE(texEnvStructNames); j++) material->location.texEnv[i][j] = -1;
+            for (j = 0; j < ARRAY_SIZE(texEnvStructNames); j++) material->location.texEnv[i][j] = -1;
         }
 
         for (int i = 0; i < MAX_TEXTURES; i++) {
@@ -49,6 +49,16 @@ static void setupMaterial(ShaderMaterial* material, MaterialOptions* options) {
             char attribName[32];
             sprintf(attribName, "gd_MultiTexCoord%d", j);
             material->location.attributes[i] = glGetAttribLocation(material->program, attribName);
+        }
+
+        if (options->texGen) {
+            const char* texGenStructNames[] = {"mode", "planeS", "planeT", "planeR"};
+            for (int i = 0, j; i < MAX_TEXTURES; i++) {
+                for (j = 0; j < ARRAY_SIZE(texGenStructNames); j++) {
+                    sprintf(uniformName, "gd_TexGen%d.%s", i, texGenStructNames[j]);
+                    material->location.texGen[i][j] = glGetUniformLocation(material->program, uniformName);
+                }
+            }
         }
     }
 
@@ -101,6 +111,7 @@ static const char* getVertexShaderHead() {
         "#define GD_USE_TEXTURE 0\n"
         "#define GD_FOG 0\n"
         "#define GD_TRANSFORM_VERTEX 0\n"
+        "#define GD_TEXGEN 0\n"
 
     "#if GD_TRANSFORM_VERTEX\n"
         "uniform mat4 gd_ProjectionMatrix;\n"
@@ -177,6 +188,8 @@ static const char* getVertexShaderHead() {
         "out vec4 gd_TexCoord;\n"
     "#endif\n"
 
+        SHADER_CHUNK_TEXGEN
+
     "#if GD_FOG\n"
         "out float gd_FogFragCoord;\n"
     "#endif\n"
@@ -214,8 +227,10 @@ static const char* getVertexShaderBody() {
         "void main() {\n"
             "gd_FrontColor = gd_Color;\n"
 
+        SHADER_CHUNK_MULTI_TEXCOORD
+
         "#if GD_USE_TEXTURE\n"
-            "gd_TexCoord = gd_TextureMatrix * gd_MultiTexCoord;\n"
+            "gd_TexCoord = gd_TextureMatrix * gd_LocalTexCoord;\n"
         "#endif\n"
 
         "#if GD_TRANSFORM_VERTEX\n"
@@ -431,17 +446,23 @@ static char* defineShaderOptions(GLenum type, char* source, MaterialOptions* opt
     bool useTexture = options->numTextures >= 1;
     if (useTexture) {
         if (type == GL_VERTEX_SHADER) {
-            ArrayBuffer replaces[3] = {0};
+            ArrayBuffer replaces[6] = {0};
             for (int i = 0; i < options->numTextures; i++) {
-                ArrayBuffer_putString(&replaces[0], "in vec4 gd_MultiTexCoord%d;\n", i);
-                ArrayBuffer_putString(&replaces[1], "out vec4 gd_TexCoord%d;\n", i);
-                ArrayBuffer_putString(&replaces[2], "gd_TexCoord%d = gd_TextureMatrix * gd_MultiTexCoord%d;\n", i, i);
+                ArrayBuffer_putString(&replaces[0], "in vec4 gd_MultiTexCoord%d;", i);
+                ArrayBuffer_putString(&replaces[1], "out vec4 gd_TexCoord%d;", i);
+                ArrayBuffer_putString(&replaces[2], "gd_TexCoord%d = gd_TextureMatrix * gd_LocalTexCoord%d;", i, i);
+                ArrayBuffer_putString(&replaces[3], "uniform gd_TexGenParameters gd_TexGen%d;", i);
+                ArrayBuffer_putString(&replaces[4], "vec4 gd_LocalTexCoord%d = applyTexCoord(gd_MultiTexCoord%d, gd_TexGen%d);", i, i, i);
+                ArrayBuffer_putString(&replaces[5], "vec4 gd_LocalTexCoord%d = gd_MultiTexCoord%d;", i, i);
             }
 
             char* searches[] = {
                 "in vec4 gd_MultiTexCoord;",
                 "out vec4 gd_TexCoord;",
-                "gd_TexCoord = gd_TextureMatrix * gd_MultiTexCoord;"
+                "gd_TexCoord = gd_TextureMatrix * gd_LocalTexCoord;",
+                "uniform gd_TexGenParameters gd_TexGen;",
+                "vec4 gd_LocalTexCoord = applyTexCoord(gd_MultiTexCoord, gd_TexGen);",
+                "vec4 gd_LocalTexCoord = gd_MultiTexCoord;",
             };
             char* oldSource = NULL;
             for (int i = 0; i < ARRAY_SIZE(replaces); i++) {
@@ -493,24 +514,20 @@ static char* defineShaderOptions(GLenum type, char* source, MaterialOptions* opt
     }
 
     FOREACH_LINE(source, strlen(source)+1,
-         if (cstartswith("#define GD_MAX_LIGHTS", line)) {
+         if (cstartswith("#define GD_MAX_LIGHTS", line))
              line[lineLen-1] = INT2CHR(maxLights);
-         }
-         else if (cstartswith("#define GD_USE_TEXTURE", line)) {
+         else if (cstartswith("#define GD_USE_TEXTURE", line))
              line[lineLen-1] = INT2CHR(useTexture);
-         }
-         else if (cstartswith("#define GD_ALPHA_TEST", line)) {
+         else if (cstartswith("#define GD_ALPHA_TEST", line))
              line[lineLen-1] = INT2CHR(options->alphaTest);
-         }
-         else if (cstartswith("#define GD_FOG", line)) {
+         else if (cstartswith("#define GD_FOG", line))
              line[lineLen-1] = INT2CHR(options->fog);
-         }
-         else if (cstartswith("#define GD_POINT_SPRITE", line)) {
+         else if (cstartswith("#define GD_POINT_SPRITE", line))
              line[lineLen-1] = INT2CHR(options->pointSprite);
-         }
-         else if (cstartswith("#define GD_TRANSFORM_VERTEX", line)) {
+         else if (cstartswith("#define GD_TRANSFORM_VERTEX", line))
              line[lineLen-1] = INT2CHR(options->transformVertex);
-         }
+         else if (cstartswith("#define GD_TEXGEN", line))
+             line[lineLen-1] = INT2CHR(options->texGen);
     );
 
     return source;
@@ -701,6 +718,7 @@ void ShaderMaterial_updateUniforms(ShaderMaterial* material, GLRenderer* rendere
             glUniformMatrix4fv(material->location.textureMatrix, 1, GL_FALSE, GLRenderer_getMatrixFromStack(renderer, TEXTURE_MATRIX_INDEX));
         }
 
+        float* inverseModelViewMatrix = NULL;
         for (int i = 0; i < MAX_TEXTURES; i++) {
             if (material->location.texture[i] != -1) {
                 glUniform1i(material->location.texture[i], i);
@@ -723,7 +741,29 @@ void ShaderMaterial_updateUniforms(ShaderMaterial* material, GLRenderer* rendere
                 glUniform2fv(material->location.texEnv[i][3], 1, renderer->state.texEnv[i].rgbaScale);
                 glUniform1f(material->location.texEnv[i][6], renderer->state.texEnv[i].lodBias);
             }
+
+            if (options->texGen && material->location.texGen[i][0] != -1) {
+                int mode[3];
+                for (uint8_t j = 0, k = 1; j < 3; j++, k++) {
+                    mode[j] = renderer->state.texGen[i][j].enabled ? renderer->state.texGen[i][j].mode : 0;
+                    if (mode[j] == GL_OBJECT_LINEAR) {
+                        glUniform4fv(material->location.texGen[i][k], 1, renderer->state.texGen[i][j].objectPlane);
+                    }
+                    else if (mode[j] == GL_EYE_LINEAR) {
+                        if (!inverseModelViewMatrix) {
+                            float* modelViewMatrix = GLRenderer_getMatrixFromStack(currentRenderer, MODEL_VIEW_MATRIX_INDEX);
+                            mat4_inverse((inverseModelViewMatrix = mat4_alloc()), modelViewMatrix);
+                        }
+
+                        float eyePlane[4];
+                        vec4_apply_mat4(renderer->state.texGen[i][j].eyePlane, inverseModelViewMatrix, eyePlane);
+                        glUniform4fv(material->location.texGen[i][k], 1, eyePlane);
+                    }
+                }
+                glUniform3iv(material->location.texGen[i][0], 1, mode);
+            }
         }
+        MEMFREE(inverseModelViewMatrix);
     }
 
     if (options->alphaTest) {

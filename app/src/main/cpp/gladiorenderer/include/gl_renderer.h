@@ -8,6 +8,7 @@
 #include "gl_texture.h"
 #include "mat4.h"
 #include "vec3.h"
+#include "vec4.h"
 #include "compressed_texture.h"
 #include "gl_buffer.h"
 #include "gl_client_state.h"
@@ -73,6 +74,13 @@ typedef struct TexEnv {
     GLfloat lodBias;
 } TexEnv;
 
+typedef struct TexGen {
+    GLenum mode;
+    float objectPlane[4];
+    float eyePlane[4];
+    bool enabled;
+} TexGen;
+
 typedef struct PixelReadCache {
     GLuint framebuffer;
     GLenum format;
@@ -128,6 +136,7 @@ typedef struct GLState {
     float normal[3];
     float texCoords[MAX_TEXTURES][4];
     TexEnv texEnv[MAX_TEXTURES];
+    TexGen texGen[MAX_TEXTURES][3];
     uint8_t enabledTextures[MAX_TEXTURES];
     bool enabledARBPrograms[2];
 
@@ -185,7 +194,9 @@ extern void GLRenderer_setCapabilityState(GLRenderer* renderer, GLenum cap, bool
 extern void GLRenderer_setMaterialParams(GLRenderer* renderer, GLenum face, GLenum pname, void* params);
 extern void GLRenderer_setLightParams(GLRenderer* renderer, GLenum id, GLenum pname, void* params);
 extern void GLRenderer_setLightModelParams(GLRenderer* renderer, GLenum pname, GLfloat* params);
-extern void GLRenderer_setTexEnvParams(GLRenderer* renderer, GLenum target, GLenum pname, float* params);
+extern void GLRenderer_setTexEnvParams(GLRenderer* renderer, GLenum target, GLenum pname, GLfloat* params);
+extern void GLRenderer_setTexGenParams(GLRenderer* renderer, GLenum coord, GLenum pname, GLfloat* params);
+extern void GLRenderer_getTexGenParams(GLRenderer* renderer, GLenum coord, GLenum pname, GLfloat* params);
 extern void GLRenderer_setFogParams(GLRenderer* renderer, GLenum pname, GLfloat* params);
 extern void GLRenderer_setPointParams(GLRenderer* renderer, GLenum pname, void* params);
 extern void GLRenderer_destroy(GLRenderer* renderer);

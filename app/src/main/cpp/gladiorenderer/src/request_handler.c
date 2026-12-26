@@ -1407,10 +1407,6 @@ void gd_handle_glGetMultisamplefv(GLContext* context) {
     println(MSG_DEBUG_UNIMPLEMENTED_FUNC, "glGetMultisamplefv");
 }
 
-void gd_handle_glGetObjectParameterfvARB(GLContext* context) {
-    println(MSG_DEBUG_UNIMPLEMENTED_FUNC, "glGetObjectParameterfvARB");
-}
-
 void gd_handle_glGetObjectParameterivARB(GLContext* context) {
     GLuint obj = ArrayBuffer_getInt(&context->inputBuffer);
     GLenum pname = ArrayBuffer_getInt(&context->inputBuffer);
@@ -1592,20 +1588,14 @@ void gd_handle_glGetTexEnvfv(GLContext* context) {
     println(MSG_DEBUG_UNIMPLEMENTED_FUNC, "glGetTexEnvfv");
 }
 
-void gd_handle_glGetTexEnviv(GLContext* context) {
-    println(MSG_DEBUG_UNIMPLEMENTED_FUNC, "glGetTexEnviv");
-}
-
-void gd_handle_glGetTexGendv(GLContext* context) {
-    println(MSG_DEBUG_UNIMPLEMENTED_FUNC, "glGetTexGendv");
-}
-
 void gd_handle_glGetTexGenfv(GLContext* context) {
-    println(MSG_DEBUG_UNIMPLEMENTED_FUNC, "glGetTexGenfv");
-}
+    GLenum coord = ArrayBuffer_getInt(&context->inputBuffer);
+    GLenum pname = ArrayBuffer_getInt(&context->inputBuffer);
 
-void gd_handle_glGetTexGeniv(GLContext* context) {
-    println(MSG_DEBUG_UNIMPLEMENTED_FUNC, "glGetTexGeniv");
+    int paramCount = getGLCallParamsCount(pname, NULL);
+    GLfloat params[paramCount];
+    GLRenderer_getTexGenParams(currentRenderer, coord, pname, params);
+    gl_send(context->clientRing, REQUEST_CODE_GL_GET_TEX_GENFV, params, paramCount * sizeof(GLfloat));
 }
 
 void gd_handle_glGetTexImage(GLContext* context) {
@@ -2096,10 +2086,6 @@ void gd_handle_glPassThrough(GLContext* context) {
 }
 
 void gd_handle_glPatchParameterfv(GLContext* context) {
-    GLenum pname = ArrayBuffer_getInt(&context->inputBuffer);
-    int paramCount = getGLCallParamsCount(pname, NULL);
-    GLfloat* values = ArrayBuffer_getBytes(&context->inputBuffer, paramCount * sizeof(float));
-
     println(MSG_DEBUG_UNIMPLEMENTED_FUNC, "glPatchParameterfv");
 }
 
@@ -2550,40 +2536,21 @@ void gd_handle_glTexEnvfv(GLContext* context) {
     GLRenderer_setTexEnvParams(currentRenderer, target, pname, params);
 }
 
-void gd_handle_glTexGend(GLContext* context) {
-    GLenum coord = ArrayBuffer_getInt(&context->inputBuffer);
-    GLenum pname = ArrayBuffer_getInt(&context->inputBuffer);
-    GLdouble param = ArrayBuffer_getDouble(&context->inputBuffer);
-
-    println(MSG_DEBUG_UNIMPLEMENTED_FUNC, "glTexGend");
-}
-
-void gd_handle_glTexGendv(GLContext* context) {
-    println(MSG_DEBUG_UNIMPLEMENTED_FUNC, "glTexGendv");
-}
-
 void gd_handle_glTexGenf(GLContext* context) {
     GLenum coord = ArrayBuffer_getInt(&context->inputBuffer);
     GLenum pname = ArrayBuffer_getInt(&context->inputBuffer);
     GLfloat param = ArrayBuffer_getFloat(&context->inputBuffer);
 
-    println(MSG_DEBUG_UNIMPLEMENTED_FUNC, "glTexGenf");
+    GLRenderer_setTexGenParams(currentRenderer, coord, pname, &param);
 }
 
 void gd_handle_glTexGenfv(GLContext* context) {
-    println(MSG_DEBUG_UNIMPLEMENTED_FUNC, "glTexGenfv");
-}
-
-void gd_handle_glTexGeni(GLContext* context) {
     GLenum coord = ArrayBuffer_getInt(&context->inputBuffer);
     GLenum pname = ArrayBuffer_getInt(&context->inputBuffer);
-    GLint param = ArrayBuffer_getInt(&context->inputBuffer);
+    int paramCount = getGLCallParamsCount(pname, NULL);
+    GLfloat* params = ArrayBuffer_getBytes(&context->inputBuffer, paramCount * sizeof(float));
 
-    println(MSG_DEBUG_UNIMPLEMENTED_FUNC, "glTexGeni");
-}
-
-void gd_handle_glTexGeniv(GLContext* context) {
-    println(MSG_DEBUG_UNIMPLEMENTED_FUNC, "glTexGeniv");
+    GLRenderer_setTexGenParams(currentRenderer, coord, pname, params);
 }
 
 void gd_handle_glTexImage2D(GLContext* context) {
@@ -3504,7 +3471,6 @@ HandleRequestFunc handleRequestFuncs[] = {
     gd_handle_glGetMaterialfv,
     gd_handle_glGetMaterialiv,
     gd_handle_glGetMultisamplefv,
-    gd_handle_glGetObjectParameterfvARB,
     gd_handle_glGetObjectParameterivARB,
     gd_handle_glGetPixelMapfv,
     gd_handle_glGetPixelMapuiv,
@@ -3529,10 +3495,7 @@ HandleRequestFunc handleRequestFuncs[] = {
     gd_handle_glGetString,
     gd_handle_glGetSynciv,
     gd_handle_glGetTexEnvfv,
-    gd_handle_glGetTexEnviv,
-    gd_handle_glGetTexGendv,
     gd_handle_glGetTexGenfv,
-    gd_handle_glGetTexGeniv,
     gd_handle_glGetTexImage,
     gd_handle_glGetTexLevelParameterfv,
     gd_handle_glGetTexParameterfv,
@@ -3666,12 +3629,8 @@ HandleRequestFunc handleRequestFuncs[] = {
     gd_handle_glTexCoordPointer,
     gd_handle_glTexEnvf,
     gd_handle_glTexEnvfv,
-    gd_handle_glTexGend,
-    gd_handle_glTexGendv,
     gd_handle_glTexGenf,
     gd_handle_glTexGenfv,
-    gd_handle_glTexGeni,
-    gd_handle_glTexGeniv,
     gd_handle_glTexImage2D,
     gd_handle_glTexImage2DMultisample,
     gd_handle_glTexImage3D,

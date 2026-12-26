@@ -46,7 +46,6 @@ static void initMaterials(GLRenderer* renderer) {
     renderer->materials = materials;
 }
 
-// GL defaults: ambient is 0 for every light, diffuse and specular are 1 only for GL_LIGHT0
 static void initLight(GLLight* light, int index) {
     const float ambient[] = {0.0f, 0.0f, 0.0f};
     const float diffuse[] = {1.0f, 1.0f, 1.0f};
@@ -84,7 +83,20 @@ void GLRenderer_initOnEGLContext(GLRenderer* renderer) {
         GLRenderer_setTexEnvParams(renderer, GL_TEXTURE_ENV, GL_COMBINE_RGB, &param);
         GLRenderer_setTexEnvParams(renderer, GL_TEXTURE_ENV, GL_RGB_SCALE, &scale);
         GLRenderer_setTexEnvParams(renderer, GL_TEXTURE_ENV, GL_ALPHA_SCALE, &scale);
+
+        float planeS[] = {1.0f, 0.0f, 0.0f, 0.0f};
+        float planeT[] = {0.0f, 1.0f, 0.0f, 0.0f};
+        GLRenderer_setTexGenParams(renderer, GL_S, GL_OBJECT_PLANE, planeS);
+        GLRenderer_setTexGenParams(renderer, GL_T, GL_OBJECT_PLANE, planeT);
+        GLRenderer_setTexGenParams(renderer, GL_S, GL_EYE_PLANE, planeS);
+        GLRenderer_setTexGenParams(renderer, GL_T, GL_EYE_PLANE, planeT);
+
+        float texGenMode = GL_EYE_LINEAR;
+        GLRenderer_setTexGenParams(renderer, GL_S, GL_TEXTURE_GEN_MODE, &texGenMode);
+        GLRenderer_setTexGenParams(renderer, GL_T, GL_TEXTURE_GEN_MODE, &texGenMode);
+        GLRenderer_setTexGenParams(renderer, GL_R, GL_TEXTURE_GEN_MODE, &texGenMode);
     }
+
     renderer->clientState.activeTexture = 0;
     renderer->state.polygonMode = GL_FILL;
 
@@ -110,7 +122,6 @@ void GLRenderer_initOnEGLContext(GLRenderer* renderer) {
     renderer->state.clampReadColor = false;
 
     for (int i = 0; i < MAX_LIGHTS; i++) initLight(&renderer->lights[i], i);
-    // the default material applies even if the program never calls glMaterial
     initMaterials(renderer);
 
     glGenBuffers(ARRAY_SIZE(renderer->bufferIds), renderer->bufferIds);
@@ -138,6 +149,15 @@ static void normalizeTexCoords(GLTexture* texture, ArrayBuffer* texCoords) {
     for (int i = 0, count = texCoords->size / sizeof(float); i < count; i += 4) {
         vectors[i+0] *= invWidth;
         vectors[i+1] *= invHeight;
+    }
+}
+
+static void getNormalizedTexCoord(GLRenderer* renderer, int index, float* texCoord) {
+    memcpy(texCoord, renderer->state.texCoords[index], 4 * sizeof(float));
+    GLTexture* texture = renderer->clientState.texture[index][indexOfGLTarget(GL_TEXTURE_2D)];
+    if (texture && texture->normalizeCoords && texture->width > 0 && texture->height > 0) {
+        texCoord[0] /= texture->width;
+        texCoord[1] /= texture->height;
     }
 }
 
@@ -179,12 +199,7 @@ static void updateVertexBuffers(GLRenderer* renderer, int* attribLocations) {
         else if (attribLocations[j] != -1) {
             GLRenderer_disableVertexAttribute(renderer, attribLocations[j]);
             float texCoord[4];
-            memcpy(texCoord, renderer->state.texCoords[i], sizeof(texCoord));
-            GLTexture* texture = renderer->clientState.texture[i][indexOfGLTarget(GL_TEXTURE_2D)];
-            if (texture && texture->normalizeCoords && texture->width > 0 && texture->height > 0) {
-                texCoord[0] /= texture->width;
-                texCoord[1] /= texture->height;
-            }
+            getNormalizedTexCoord(renderer, i, texCoord);
             glVertexAttrib4fv(attribLocations[j], texCoord);
         }
         geometry->texCoords[i].size = 0;
@@ -260,7 +275,15 @@ void GLRenderer_useARBProgram(GLRenderer* renderer) {
     }
     else numTextures = MAX(vertexProgram ? vertexProgram->numTextures : 0, fragmentProgram ? fragmentProgram->numTextures : 0);
 
-    MaterialOptions options = {false, renderer->state.alphaTest.enabled, false, false, true, numTextures, vertexProgram, fragmentProgram};
+    bool texGenEnabled = false;
+    for (int i = 0; i < numTextures; i++) {
+        if (renderer->state.texGen[i][0].enabled || renderer->state.texGen[i][1].enabled || renderer->state.texGen[i][2].enabled) {
+            texGenEnabled = true;
+            break;
+        }
+    }
+
+    MaterialOptions options = {false, renderer->state.alphaTest.enabled, false, false, true, texGenEnabled, numTextures, vertexProgram, fragmentProgram};
     ShaderMaterial* material = setCurrentMaterial(renderer, &options);
 
     if (material->location.attributes[COLOR_ARRAY_INDEX] != -1 && !clientState->vao->attribs[COLOR_ARRAY_INDEX].enabled) {
@@ -274,10 +297,17 @@ void GLRenderer_drawImmediate(GLRenderer* renderer) {
     GLClientState* clientState = &renderer->clientState;
 
     uint8_t numTextures = 0;
-    for (int i = 0; i < MAX_TEXTURES; i++) if (renderer->state.enabledTextures[i]) numTextures = i+1;
+    bool texGenEnabled = false;
+    for (int i = 0; i < MAX_TEXTURES; i++) {
+        if (renderer->state.enabledTextures[i]) numTextures = i+1;
+
+        if (renderer->state.texGen[i][0].enabled || renderer->state.texGen[i][1].enabled || renderer->state.texGen[i][2].enabled) {
+            texGenEnabled = true;
+        }
+    }
 
     bool pointSprite = renderer->state.point.sprite || renderer->state.point.smooth;
-    MaterialOptions options = {renderer->state.lighting, renderer->state.alphaTest.enabled, renderer->state.fog.enabled, pointSprite, true, numTextures, NULL, NULL};
+    MaterialOptions options = {renderer->state.lighting, renderer->state.alphaTest.enabled, renderer->state.fog.enabled, pointSprite, true, texGenEnabled, numTextures, NULL, NULL};
     ShaderMaterial* material = setCurrentMaterial(renderer, &options);
     updateVertexBuffers(renderer, material->location.attributes);
 
@@ -514,7 +544,13 @@ void GLRenderer_setCapabilityState(GLRenderer* renderer, GLenum cap, bool state,
                 GLRenderer_setLightParams(renderer, cap, GL_LIGHTING, &state);
                 return;
             }
-            if ((cap >= GL_TEXTURE_GEN_S && cap <= GL_TEXTURE_GEN_Q) || (cap >= GL_CLIP_PLANE0 && cap <= GL_CLIP_PLANE5)) {
+            if (cap >= GL_TEXTURE_GEN_S && cap <= GL_TEXTURE_GEN_Q) {
+                uint8_t activeTexture = renderer->clientState.activeTexture;
+                renderer->state.texGen[activeTexture][cap-GL_TEXTURE_GEN_S].enabled = state;
+                return;
+            }
+
+            if (cap >= GL_CLIP_PLANE0 && cap <= GL_CLIP_PLANE5) {
                 if (state) println("gladio:setCapabilityState: unimplemented cap %x", cap);
                 return;
             }
@@ -569,14 +605,11 @@ void GLRenderer_setLightParams(GLRenderer* renderer, GLenum id, GLenum pname, vo
 
     switch (pname) {
         case GL_POSITION: {
-            memcpy(light->position, params, sizeof(light->position));
             float* modelViewMatrix = GLRenderer_getMatrixFromStack(renderer, MODEL_VIEW_MATRIX_INDEX);
-            // GL transforms positions (w != 0) and directions (w == 0) into eye space with the
-            // current modelview matrix; directions use its upper 3x3 part, not the inverse
-            if (light->position[3] != 0.0f) {
-                vec3_apply_mat4(light->position, modelViewMatrix);
+            if (((float*)params)[3] != 0.0f) {
+                vec3_apply_mat4(params, modelViewMatrix, light->position);
             }
-            else vec3_transform_direction(light->position, modelViewMatrix);
+            else vec3_transform_direction(params, modelViewMatrix, light->position);
             break;
         }
         case GL_AMBIENT:
@@ -607,9 +640,8 @@ void GLRenderer_setLightParams(GLRenderer* renderer, GLenum id, GLenum pname, vo
             light->spotCutoffExponent[1] = *(float*)params;
             break;
         case GL_SPOT_DIRECTION: {
-            memcpy(light->spotDirection, params, sizeof(light->spotDirection));
             float* modelViewMatrix = GLRenderer_getMatrixFromStack(renderer, MODEL_VIEW_MATRIX_INDEX);
-            vec3_transform_direction(light->spotDirection, modelViewMatrix);
+            vec3_transform_direction(params, modelViewMatrix, light->spotDirection);
             break;
         }
     }
@@ -634,7 +666,7 @@ void GLRenderer_setLightModelParams(GLRenderer* renderer, GLenum pname, GLfloat*
     }
 }
 
-void GLRenderer_setTexEnvParams(GLRenderer* renderer, GLenum target, GLenum pname, float* params) {
+void GLRenderer_setTexEnvParams(GLRenderer* renderer, GLenum target, GLenum pname, GLfloat* params) {
     int activeTexture = renderer->clientState.activeTexture;
     TexEnv* texEnv = &renderer->state.texEnv[activeTexture];
     switch (pname) {
@@ -696,6 +728,48 @@ void GLRenderer_setTexEnvParams(GLRenderer* renderer, GLenum target, GLenum pnam
             break;
         default:
             println("gladio:setTexEnvParams: unimplemented pname %x", pname);
+            break;
+    }
+}
+
+void GLRenderer_setTexGenParams(GLRenderer* renderer, GLenum coord, GLenum pname, GLfloat* params) {
+    if (coord != GL_S && coord != GL_T && coord != GL_R) return;
+
+    int activeTexture = renderer->clientState.activeTexture;
+    int index = coord - GL_S;
+    TexGen* texGen = &renderer->state.texGen[activeTexture][index];
+    switch (pname) {
+        case GL_TEXTURE_GEN_MODE:
+            texGen->mode = (GLenum)*params;
+            break;
+        case GL_OBJECT_PLANE:
+            memcpy(texGen->objectPlane, params, sizeof(texGen->objectPlane));
+            break;
+        case GL_EYE_PLANE:
+            memcpy(texGen->eyePlane, params, sizeof(texGen->eyePlane));
+            break;
+        default:
+            println("gladio:setTexGenParams: unimplemented pname %x", pname);
+            break;
+    }
+}
+
+void GLRenderer_getTexGenParams(GLRenderer* renderer, GLenum coord, GLenum pname, GLfloat* params) {
+    int activeTexture = renderer->clientState.activeTexture;
+    int index = coord - GL_S;
+    TexGen* texGen = &renderer->state.texGen[activeTexture][index];
+    switch (pname) {
+        case GL_TEXTURE_GEN_MODE:
+            *params = texGen->mode;
+            break;
+        case GL_OBJECT_PLANE:
+            memcpy(params, texGen->objectPlane, sizeof(texGen->objectPlane));
+            break;
+        case GL_EYE_PLANE:
+            memcpy(params, texGen->eyePlane, sizeof(texGen->eyePlane));
+            break;
+        default:
+            println("gladio:getTexGenParams: unimplemented pname %x", pname);
             break;
     }
 }
@@ -1033,8 +1107,8 @@ void GLRenderer_setRasterPos(GLRenderer* renderer, bool transform, GLfloat x, GL
         rasterPos[2] = z;
         rasterPos[3] = w;
 
-        vec3_apply_mat4(rasterPos, modelViewMatrix);
-        vec3_apply_mat4(rasterPos, projMatrix);
+        vec3_apply_mat4(rasterPos, modelViewMatrix, rasterPos);
+        vec3_apply_mat4(rasterPos, projMatrix, rasterPos);
 
         float dist = (rasterPos[3] == 0.0f) ? 1.0f : 1.0f / rasterPos[3];
         rasterPos[0] *= dist;
@@ -1090,7 +1164,7 @@ void GLRenderer_drawPixels(GLRenderer* renderer, GLsizei width, GLsizei height, 
     ArrayBuffer_putFloat4(&raster->quad.vertices, x1, y1, 0.0f, 1.0f);
     ArrayBuffer_putFloat4(&raster->quad.texCoords, 1.0f, 1.0f, 0.0f, 1.0f);
 
-    MaterialOptions options = {renderer->state.lighting, false, false, false, false, 1, NULL, NULL};
+    MaterialOptions options = {renderer->state.lighting, false, false, false, false, false, 1, NULL, NULL};
     ShaderMaterial* material = setCurrentMaterial(renderer, &options);
     bindVertexBuffer(renderer, renderer->bufferIds[2], material->location.attributes[POSITION_ARRAY_INDEX], 4, raster->quad.vertices.size, raster->quad.vertices.buffer);
     bindVertexBuffer(renderer, renderer->bufferIds[4], material->location.attributes[TEXCOORD_ARRAY_INDEX], 4, raster->quad.texCoords.size, raster->quad.texCoords.buffer);

@@ -40,7 +40,7 @@ static struct ReservedGLName reservedGLNames[] = {
     {"vertex.normal", "vec4(gd_Normal, 1.0)", false, GL_VERTEX_PROGRAM_ARB},
     {"vertex.color.primary", "gd_Color", false, GL_VERTEX_PROGRAM_ARB},
     {"vertex.color", "gd_Color", false, GL_VERTEX_PROGRAM_ARB},
-    {"vertex.texcoord", "gd_MultiTexCoord", true, GL_VERTEX_PROGRAM_ARB},
+    {"vertex.texcoord", "gd_LocalTexCoord", true, GL_VERTEX_PROGRAM_ARB},
     {"fragment.texcoord", "gd_TexCoord", true, GL_FRAGMENT_PROGRAM_ARB},
     {"texture", "gd_Texture", true, GL_FRAGMENT_PROGRAM_ARB},
     {"result.position", "gl_Position", false, GL_VERTEX_PROGRAM_ARB},
@@ -727,6 +727,10 @@ static void convertASMSource(GLenum type, ASMSource* asmSource, ArrayBuffer* sha
 
     asmSource->type = type;
     ArrayBuffer_putString(shaderCode, "void main() {\n");
+
+    if (type == GL_VERTEX_PROGRAM_ARB) {
+        ArrayBuffer_putString(shaderCode, SHADER_CHUNK_MULTI_TEXCOORD);
+    }
 
     iterateASMCodeLines(&instructionMap, asmSource, shaderCode);
 

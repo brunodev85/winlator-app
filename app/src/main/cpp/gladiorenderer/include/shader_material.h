@@ -32,6 +32,11 @@
 #define ALPHA_TEST_FUNC_GEQUAL "518"
 #define ALPHA_TEST_FUNC_ALWAYS "519"
 
+#define TEXGEN_MODE_OBJECT_LINEAR "9217"
+#define TEXGEN_MODE_EYE_LINEAR "9216"
+#define TEXGEN_MODE_SPHERE_MAP "9218"
+#define TEXGEN_MODE_REFLECTION_MAP "34066"
+
 #define FOG_MODE_LINEAR "9729"
 #define FOG_MODE_EXP "2048"
 #define FOG_MODE_EXP2 "2049"
@@ -42,6 +47,7 @@ typedef struct MaterialOptions {
     bool fog;
     bool pointSprite;
     bool transformVertex;
+    bool texGen;
     uint8_t numTextures;
     ARBProgram* vertexProgram;
     ARBProgram* fragmentProgram;
@@ -60,6 +66,7 @@ typedef struct ShaderMaterial {
         int useTexture;
         int texture[MAX_TEXTURES];
         int texEnv[MAX_TEXTURES][7];
+        int texGen[MAX_TEXTURES][4];
         int point[7];
         int fog[5];
 
@@ -78,7 +85,7 @@ extern void ShaderMaterial_updatePointUniforms(ShaderMaterial* material, GLRende
 extern void ShaderMaterial_updateUniforms(ShaderMaterial* material, GLRenderer* renderer, MaterialOptions* options);
 
 static inline uint32_t generateMaterialHash(MaterialOptions* options) {
-    const char key[] = {0, 0, 0, 0, '-', 0, 0, 0, 0, '-', INT2CHR(options->lighting), '-', INT2CHR(options->alphaTest), '-', INT2CHR(options->fog), '-', INT2CHR(options->pointSprite), '-', INT2CHR(options->transformVertex), '-', INT2CHR(options->numTextures)};
+    const char key[] = {0, 0, 0, 0, '-', 0, 0, 0, 0, '-', INT2CHR(options->lighting), '-', INT2CHR(options->alphaTest), '-', INT2CHR(options->fog), '-', INT2CHR(options->pointSprite), '-', INT2CHR(options->transformVertex), '-', INT2CHR(options->numTextures), '-', INT2CHR(options->texGen)};
     *(int*)(key+0) = options->vertexProgram ? options->vertexProgram->id : 0;
     *(int*)(key+5) = options->fragmentProgram ? options->fragmentProgram->id : 0;
     return fnv1aHash32(key, sizeof(key));

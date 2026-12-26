@@ -1,0 +1,34 @@
+#ifndef VEC4_H
+#define VEC4_H
+
+static inline void vec4_apply_mat4(float vector[4], float matrix[16], float target[4]) {
+    float x = vector[0], y = vector[1], z = vector[2], w = vector[3];
+    target[0] = matrix[0] * x + matrix[4] * y + matrix[8]  * z + matrix[12] * w;
+    target[1] = matrix[1] * x + matrix[5] * y + matrix[9]  * z + matrix[13] * w;
+    target[2] = matrix[2] * x + matrix[6] * y + matrix[10] * z + matrix[14] * w;
+    target[3] = matrix[3] * x + matrix[7] * y + matrix[11] * z + matrix[15] * w;
+}
+
+static inline float vec4_dot(float a[4], float b[4]) {
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+}
+
+static inline float vec4_length(float v[4]) {
+    return sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2] + v[3] * v[3]);
+}
+
+static inline void vec4_normalize(float v[4]) {
+    float invLength = 1.0f / vec3_length(v);
+
+    if (!isfinite(invLength)) {
+        v[0] = v[1] = v[2] = v[3] = 0.0f;
+        return;
+    }
+
+    v[0] *= invLength;
+    v[1] *= invLength;
+    v[2] *= invLength;
+    v[3] *= invLength;
+}
+
+#endif
