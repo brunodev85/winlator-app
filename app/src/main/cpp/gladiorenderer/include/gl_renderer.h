@@ -195,6 +195,7 @@ extern void GLRenderer_setMaterialParams(GLRenderer* renderer, GLenum face, GLen
 extern void GLRenderer_setLightParams(GLRenderer* renderer, GLenum id, GLenum pname, void* params);
 extern void GLRenderer_setLightModelParams(GLRenderer* renderer, GLenum pname, GLfloat* params);
 extern void GLRenderer_setTexEnvParams(GLRenderer* renderer, GLenum target, GLenum pname, GLfloat* params);
+extern void GLRenderer_getTexEnvParams(GLRenderer* renderer, GLenum target, GLenum pname, GLfloat* params);
 extern void GLRenderer_setTexGenParams(GLRenderer* renderer, GLenum coord, GLenum pname, GLfloat* params);
 extern void GLRenderer_getTexGenParams(GLRenderer* renderer, GLenum coord, GLenum pname, GLfloat* params);
 extern void GLRenderer_setFogParams(GLRenderer* renderer, GLenum pname, GLfloat* params);

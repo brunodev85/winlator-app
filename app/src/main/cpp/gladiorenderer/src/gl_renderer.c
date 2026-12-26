@@ -732,6 +732,62 @@ void GLRenderer_setTexEnvParams(GLRenderer* renderer, GLenum target, GLenum pnam
     }
 }
 
+void GLRenderer_getTexEnvParams(GLRenderer* renderer, GLenum target, GLenum pname, GLfloat* params) {
+    int activeTexture = renderer->clientState.activeTexture;
+    TexEnv* texEnv = &renderer->state.texEnv[activeTexture];
+    switch (pname) {
+        case GL_TEXTURE_ENV_MODE: {
+            params[0] = (GLfloat)texEnv->mode;
+            break;
+        }
+        case GL_TEXTURE_ENV_COLOR:
+            memcpy(params, texEnv->color, sizeof(texEnv->color));
+            break;
+        case GL_RGB_SCALE:
+            params[0] = (GLfloat)texEnv->rgbaScale[0];
+            break;
+        case GL_ALPHA_SCALE:
+            params[0] = (GLfloat)texEnv->rgbaScale[1];
+            break;
+        case GL_COMBINE_RGB:
+            params[0] = (GLfloat)texEnv->combineRGBA[0];
+            break;
+        case GL_COMBINE_ALPHA:
+            params[0] = (GLfloat)texEnv->combineRGBA[1];
+            break;
+        case GL_SOURCE0_RGB:
+            params[0] = (GLfloat)texEnv->sourceRGBA[0];
+            break;
+        case GL_SOURCE1_RGB:
+            params[0] = (GLfloat)texEnv->sourceRGBA[1];
+            break;
+        case GL_SOURCE0_ALPHA:
+            params[0] = (GLfloat)texEnv->sourceRGBA[2];
+            break;
+        case GL_SOURCE1_ALPHA:
+            params[0] = (GLfloat)texEnv->sourceRGBA[3];
+            break;
+        case GL_OPERAND0_RGB:
+            params[0] = (GLfloat)texEnv->operandRGBA[0];
+            break;
+        case GL_OPERAND1_RGB:
+            params[0] = (GLfloat)texEnv->operandRGBA[1];
+            break;
+        case GL_OPERAND0_ALPHA:
+            params[0] = (GLfloat)texEnv->operandRGBA[2];
+            break;
+        case GL_OPERAND1_ALPHA:
+            params[0] = (GLfloat)texEnv->operandRGBA[3];
+            break;
+        case GL_TEXTURE_LOD_BIAS:
+            params[0] = (GLfloat)texEnv->lodBias;
+            break;
+        default:
+            println("gladio:getTexEnvParams: unimplemented pname %x", pname);
+            break;
+    }
+}
+
 void GLRenderer_setTexGenParams(GLRenderer* renderer, GLenum coord, GLenum pname, GLfloat* params) {
     if (coord != GL_S && coord != GL_T && coord != GL_R) return;
 
@@ -740,7 +796,7 @@ void GLRenderer_setTexGenParams(GLRenderer* renderer, GLenum coord, GLenum pname
     TexGen* texGen = &renderer->state.texGen[activeTexture][index];
     switch (pname) {
         case GL_TEXTURE_GEN_MODE:
-            texGen->mode = (GLenum)*params;
+            texGen->mode = (GLenum)params[0];
             break;
         case GL_OBJECT_PLANE:
             memcpy(texGen->objectPlane, params, sizeof(texGen->objectPlane));
@@ -760,7 +816,7 @@ void GLRenderer_getTexGenParams(GLRenderer* renderer, GLenum coord, GLenum pname
     TexGen* texGen = &renderer->state.texGen[activeTexture][index];
     switch (pname) {
         case GL_TEXTURE_GEN_MODE:
-            *params = texGen->mode;
+            params[0] = (GLfloat)texGen->mode;
             break;
         case GL_OBJECT_PLANE:
             memcpy(params, texGen->objectPlane, sizeof(texGen->objectPlane));

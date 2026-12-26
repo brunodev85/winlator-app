@@ -1585,7 +1585,13 @@ void gd_handle_glGetSynciv(GLContext* context) {
 }
 
 void gd_handle_glGetTexEnvfv(GLContext* context) {
-    println(MSG_DEBUG_UNIMPLEMENTED_FUNC, "glGetTexEnvfv");
+    GLenum target = ArrayBuffer_getInt(&context->inputBuffer);
+    GLenum pname = ArrayBuffer_getInt(&context->inputBuffer);
+
+    int paramCount = getGLCallParamsCount(pname, NULL);
+    GLfloat params[paramCount];
+    GLRenderer_getTexEnvParams(currentRenderer, target, pname, params);
+    gl_send(context->clientRing, REQUEST_CODE_GL_GET_TEX_ENVFV, params, paramCount * sizeof(GLfloat));
 }
 
 void gd_handle_glGetTexGenfv(GLContext* context) {
