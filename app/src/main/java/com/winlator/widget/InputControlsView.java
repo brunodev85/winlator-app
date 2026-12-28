@@ -25,6 +25,7 @@ import com.winlator.inputcontrols.ExternalController;
 import com.winlator.inputcontrols.ExternalControllerBinding;
 import com.winlator.inputcontrols.GamepadState;
 import com.winlator.math.Mathf;
+import com.winlator.winhandler.MouseEventFlags;
 import com.winlator.winhandler.WinHandler;
 import com.winlator.xserver.Pointer;
 import com.winlator.xserver.XKeycode;
@@ -212,7 +213,10 @@ public class InputControlsView extends View {
             this.profile = profile;
             deselectAllElements();
         }
-        else this.profile = null;
+        else {
+            this.profile = null;
+            mouseMoveOffset.set(0, 0);
+        }
     }
 
     public boolean isShowTouchscreenControls() {
@@ -273,15 +277,55 @@ public class InputControlsView extends View {
 
     private void createMouseMoveTimer() {
         if (profile != null && mouseMoveTimer == null) {
-            final float cursorSpeed = profile.getCursorSpeed();
             mouseMoveTimer = new Timer();
             mouseMoveTimer.schedule(new TimerTask() {
                 @Override
                 public void run() {
-                    xServer.injectPointerMoveDelta((int)(mouseMoveOffset.x * 10 * cursorSpeed), (int)(mouseMoveOffset.y * 10 * cursorSpeed));
+                    ControlsProfile activeProfile = profile;
+                    if (activeProfile == null || xServer == null) return;
+                    if (mouseMoveOffset.x == 0 && mouseMoveOffset.y == 0) return;
+
+                    float cursorSpeed = activeProfile.getCursorSpeed();
+                    int dx = (int)(mouseMoveOffset.x * 10 * cursorSpeed);
+                    int dy = (int)(mouseMoveOffset.y * 10 * cursorSpeed);
+                    if (dx == 0 && dy == 0) return;
+
+                    if (xServer.isRelativeMouseMovement()) {
+                        WinHandler winHandler = xServer.getWinHandler();
+                        if (winHandler != null) winHandler.mouseEvent(MouseEventFlags.MOVE, dx, dy, 0);
+                    }
+                    else xServer.injectPointerMoveDelta(dx, dy);
                 }
             }, 0, 1000 / 60);
         }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        if (mouseMoveTimer != null) {
+            mouseMoveTimer.cancel();
+            mouseMoveTimer = null;
+        }
+        super.onDetachedFromWindow();
+    }
+
+    static boolean hasMotionBindings(ExternalController controller) {
+        if (controller == null) return false;
+        for (int i = 0; i < controller.getControllerBindingCount(); i++) {
+            ExternalControllerBinding binding = controller.getControllerBindingAt(i);
+            if (binding.getBinding() == Binding.NONE) continue;
+            int keyCode = binding.getKeyCodeForAxis();
+            if (keyCode < 0 ||
+                keyCode == KeyEvent.KEYCODE_BUTTON_L2 ||
+                keyCode == KeyEvent.KEYCODE_BUTTON_R2 ||
+                keyCode == KeyEvent.KEYCODE_DPAD_UP ||
+                keyCode == KeyEvent.KEYCODE_DPAD_DOWN ||
+                keyCode == KeyEvent.KEYCODE_DPAD_LEFT ||
+                keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void processJoystickInput(ExternalController controller) {
@@ -308,7 +352,7 @@ public class InputControlsView extends View {
     public boolean onGenericMotionEvent(MotionEvent event) {
         if (!editMode && profile != null) {
             ExternalController controller = profile.getController(event.getDeviceId());
-            if (controller != null && controller.updateStateFromMotionEvent(event)) {
+            if (hasMotionBindings(controller) && controller.updateStateFromMotionEvent(event)) {
                 GamepadState state = controller.getGamepadState();
                 ExternalControllerBinding controllerBinding;
                 controllerBinding = controller.getControllerBinding(KeyEvent.KEYCODE_BUTTON_L2);

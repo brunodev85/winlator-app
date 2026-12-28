@@ -1,6 +1,7 @@
 package com.winlator.inputcontrols;
 
 public class GamepadState {
+    public static final float TRIGGER_PRESSED_THRESHOLD = 0.15f;
     public float thumbLX = 0;
     public float thumbLY = 0;
     public float thumbRX = 0;
@@ -38,6 +39,8 @@ public class GamepadState {
     }
 
     public boolean isPressed(int buttonIdx) {
+        if (buttonIdx == ExternalController.IDX_BUTTON_L2 && triggerL > TRIGGER_PRESSED_THRESHOLD) return true;
+        if (buttonIdx == ExternalController.IDX_BUTTON_R2 && triggerR > TRIGGER_PRESSED_THRESHOLD) return true;
         return (buttons & (1<<buttonIdx)) != 0;
     }
 
