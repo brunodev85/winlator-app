@@ -14,6 +14,12 @@ void gd_handle_glAccum(GLContext* context) {
     println(MSG_DEBUG_UNIMPLEMENTED_FUNC, "glAccum");
 }
 
+void gd_handle_glActiveStencilFaceEXT(GLContext* context) {
+    GLenum face = ArrayBuffer_getInt(&context->inputBuffer);
+
+    StencilTwoSide_setActiveFace(&currentRenderer->stencilTwoSide, face);
+}
+
 void gd_handle_glActiveTexture(GLContext* context) {
     GLenum texture = ArrayBuffer_getInt(&context->inputBuffer);
 
@@ -2457,7 +2463,7 @@ void gd_handle_glStencilFunc(GLContext* context) {
     GLint ref = ArrayBuffer_getInt(&context->inputBuffer);
     GLuint mask = ArrayBuffer_getInt(&context->inputBuffer);
 
-    glStencilFunc(func, ref, mask);
+    StencilTwoSide_setFunc(&currentRenderer->stencilTwoSide, func, ref, mask);
 }
 
 void gd_handle_glStencilFuncSeparate(GLContext* context) {
@@ -2472,7 +2478,7 @@ void gd_handle_glStencilFuncSeparate(GLContext* context) {
 void gd_handle_glStencilMask(GLContext* context) {
     GLuint mask = ArrayBuffer_getInt(&context->inputBuffer);
 
-    glStencilMask(mask);
+    StencilTwoSide_setMask(&currentRenderer->stencilTwoSide, mask);
 }
 
 void gd_handle_glStencilMaskSeparate(GLContext* context) {
@@ -2487,7 +2493,7 @@ void gd_handle_glStencilOp(GLContext* context) {
     GLenum zfail = ArrayBuffer_getInt(&context->inputBuffer);
     GLenum zpass = ArrayBuffer_getInt(&context->inputBuffer);
 
-    glStencilOp(fail, zfail, zpass);
+    StencilTwoSide_setOp(&currentRenderer->stencilTwoSide, fail, zfail, zpass);
 }
 
 void gd_handle_glStencilOpSeparate(GLContext* context) {
@@ -3301,6 +3307,7 @@ void gd_handle_glWindowPos3f(GLContext* context) {
 
 HandleRequestFunc handleRequestFuncs[] = {
     gd_handle_glAccum,
+    gd_handle_glActiveStencilFaceEXT,
     gd_handle_glActiveTexture,
     gd_handle_glAlphaFunc,
     gd_handle_glArrayElement,

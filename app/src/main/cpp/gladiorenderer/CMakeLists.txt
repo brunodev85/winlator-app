@@ -25,7 +25,8 @@ add_library(gladiorenderer SHARED
             src/gl_buffer.c
             src/gl_vao.c
             src/gl_framebuffer.c
-            src/gl_color_swap.c)
+            src/gl_color_swap.c
+            src/stencil_two_side.c)
 
 target_link_libraries(gladiorenderer
                       winlator

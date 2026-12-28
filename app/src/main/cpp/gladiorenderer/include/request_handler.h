@@ -6,6 +6,7 @@
 typedef void (*HandleRequestFunc)(GLContext* context);
 
 extern void gd_handle_glAccum(GLContext* context);
+extern void gd_handle_glActiveStencilFaceEXT(GLContext* context);
 extern void gd_handle_glActiveTexture(GLContext* context);
 extern void gd_handle_glAlphaFunc(GLContext* context);
 extern void gd_handle_glArrayElement(GLContext* context);

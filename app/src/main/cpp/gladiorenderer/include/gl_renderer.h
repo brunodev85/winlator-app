@@ -14,6 +14,7 @@
 #include "gl_client_state.h"
 #include "gl_query.h"
 #include "gl_color_swap.h"
+#include "stencil_two_side.h"
 
 #define MODEL_VIEW_MATRIX_INDEX 0
 #define PROJECTION_MATRIX_INDEX 1
@@ -35,7 +36,7 @@ typedef struct GLMaterial {
     float diffuse[3];
     float specular[4];
     float emission[3];
-    float alpha; // alpha of the diffuse color, becomes the alpha of the lit color
+    float alpha;
 } GLMaterial;
 
 typedef struct Mesh {
@@ -177,6 +178,7 @@ typedef struct GLRenderer {
     ShaderMaterial* activeMaterial;
 
     GLColorSwap* colorSwap;
+    StencilTwoSide stencilTwoSide;
 } GLRenderer;
 
 extern void GLRenderer_initOnEGLContext(GLRenderer* renderer);

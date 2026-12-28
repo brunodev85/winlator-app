@@ -132,6 +132,8 @@ void GLRenderer_initOnEGLContext(GLRenderer* renderer) {
     glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
     glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
 
+    StencilTwoSide_init(&renderer->stencilTwoSide);
+
     renderer->queriesStartTime = nanoTime();
 }
 
@@ -503,6 +505,9 @@ void GLRenderer_setCapabilityState(GLRenderer* renderer, GLenum cap, bool state,
             break;
         case GL_ALPHA_TEST:
             renderer->state.alphaTest.enabled = state;
+            break;
+        case GL_STENCIL_TEST_TWO_SIDE_EXT:
+            StencilTwoSide_setState(&renderer->stencilTwoSide, state);
             break;
         case GL_TEXTURE_1D:
         case GL_TEXTURE_2D:
@@ -1076,6 +1081,9 @@ int GLRenderer_getParamsv(GLRenderer* renderer, GLenum pname, GLenum type, void*
         }
         case GL_ACTIVE_TEXTURE:
             if (params) *(GLenum*)params = GL_TEXTURE0 + renderer->clientState.activeTexture;
+            break;
+        case GL_ACTIVE_STENCIL_FACE_EXT:
+            if (params) *(GLenum*)params = GL_FRONT + renderer->stencilTwoSide.activeFace;
             break;
         default:
             if (pname == GL_POINT_SIZE_RANGE) pname = GL_ALIASED_POINT_SIZE_RANGE;
