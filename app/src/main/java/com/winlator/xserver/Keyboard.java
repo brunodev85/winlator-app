@@ -15,12 +15,22 @@ public class Keyboard {
     public static final short KEYS_COUNT = 248;
     public static final short MAX_KEYCODE = 255;
     public static final short MIN_KEYCODE = 8;
-    public final int[] keysyms = new int[KEYS_COUNT];
+    private static final int MAX_IME_CHARS = 1024;
+    private static final long CUSTOM_KEY_RELEASE_DELAY_MS = 30;
+    private static final long CUSTOM_KEY_BATCH_DELAY_MS = 60;
+    private static final XKeycode[] CUSTOM_KEYS = XKeycode.getCustomKeys();
+    public final int[] keysyms = new int[KEYS_COUNT * KEYSYMS_PER_KEYCODE];
     private final Bitmask modifiersMask = new Bitmask();
     private final XKeycode[] keycodeMap = createKeycodeMap();
     private final ArraySet<Byte> pressedKeys = new ArraySet<>();
     private final ArrayList<OnKeyboardListener> onKeyboardListeners = new ArrayList<>();
+    private final int[] transientReleaseSeq = new int[MAX_KEYCODE + 1];
+    private int nextCustomKeyIndex = 0;
     private final XServer xServer;
+
+    interface DelayedReleaseScheduler {
+        void schedule(Runnable task, long delayMs);
+    }
 
     public interface OnKeyboardListener {
         void onKeyPress(byte keycode, int keysym);
@@ -37,14 +47,14 @@ public class Keyboard {
     }
 
     public void setKeysyms(byte keycode, int minKeysym, int majKeysym) {
-        int index = keycode - MIN_KEYCODE;
-        keysyms[index*KEYSYMS_PER_KEYCODE+0] = minKeysym;
-        keysyms[index*KEYSYMS_PER_KEYCODE+1] = majKeysym;
+        int index = (keycode & 0xff) - MIN_KEYCODE;
+        keysyms[index * KEYSYMS_PER_KEYCODE] = minKeysym;
+        keysyms[index * KEYSYMS_PER_KEYCODE + 1] = majKeysym;
     }
 
     public boolean hasKeysym(byte keycode, int keysym) {
-        int index = keycode - MIN_KEYCODE;
-        return keysyms[index*KEYSYMS_PER_KEYCODE+0] == keysym || keysyms[index*KEYSYMS_PER_KEYCODE+1] == keysym;
+        int index = (keycode & 0xff) - MIN_KEYCODE;
+        return keysyms[index * KEYSYMS_PER_KEYCODE] == keysym || keysyms[index * KEYSYMS_PER_KEYCODE + 1] == keysym;
     }
 
     public void setKeyPress(byte keycode, int keysym) {
@@ -108,7 +118,8 @@ public class Keyboard {
             if (action == KeyEvent.ACTION_DOWN) {
                 boolean shiftPressed = event.isShiftPressed() || keyCode == KeyEvent.KEYCODE_AT || keyCode == KeyEvent.KEYCODE_STAR || keyCode == KeyEvent.KEYCODE_POUND || keyCode == KeyEvent.KEYCODE_PLUS;
                 if (shiftPressed) xServer.injectKeyPress(XKeycode.KEY_SHIFT_L);
-                xServer.injectKeyPress(xKeycode, xKeycode != XKeycode.KEY_ENTER ? event.getUnicodeChar() : 0);
+                int keysym = xKeycode != XKeycode.KEY_ENTER ? unicodeToKeysym(event.getUnicodeChar()) : 0;
+                xServer.injectKeyPress(xKeycode, keysym);
             }
             else if (action == KeyEvent.ACTION_UP) {
                 xServer.injectKeyRelease(XKeycode.KEY_SHIFT_L);
@@ -117,29 +128,109 @@ public class Keyboard {
         }
         else if (action == KeyEvent.ACTION_MULTIPLE) {
             String chars = event.getCharacters();
-            if (chars != null && chars.length() == 1) {
-                int keysym = chars.charAt(0);
-                XKeycode xKeycode = getCustomXKeycodeForKeysym(keysym);
-                xServer.injectKeyPress(xKeycode, keysym);
-                AppUtils.runDelayed(() -> xServer.injectKeyRelease(xKeycode), 30);
+            if (chars != null && !chars.isEmpty()) {
+                injectCharacters(chars, AppUtils::runDelayed);
             }
         }
         return true;
     }
 
-    private XKeycode getCustomXKeycodeForKeysym(int keysym) {
-        XKeycode[] customKeys = XKeycode.getCustomKeys();
-        for (XKeycode xKeycode : customKeys) if (hasKeysym(xKeycode.id, keysym)) return xKeycode;
-        for (XKeycode xKeycode : customKeys) {
-            int index = xKeycode.id - MIN_KEYCODE;
-            if (keysyms[index*KEYSYMS_PER_KEYCODE+0] == 0) return xKeycode;
+    static int unicodeToKeysym(int codePoint) {
+        // X11 KeySym encoding: Latin-1 maps 1:1; U+0100..U+10FFFF uses 0x01000000 | codePoint.
+        // Negative values include Android's KeyCharacterMap.COMBINING_ACCENT dead-key bit.
+        if (codePoint < 0x20 || (codePoint >= 0x7f && codePoint < 0xa0)) return 0;
+        if (codePoint <= 0xff) return codePoint;
+        if (codePoint >= 0xd800 && codePoint <= 0xdfff) return 0;
+        if (codePoint > 0x10ffff) return 0;
+        return 0x01000000 | codePoint;
+    }
+
+    void injectCharacters(String chars, DelayedReleaseScheduler scheduler) {
+        int limit = Math.min(chars.length(), MAX_IME_CHARS);
+        for (int i = 0; i < limit; ) {
+            int codePoint = chars.codePointAt(i);
+            int charLen = Character.charCount(codePoint);
+            if (codePoint == '\n') {
+                injectTransientKey(XKeycode.KEY_ENTER, 0, scheduler);
+                i += charLen;
+                continue;
+            }
+            if (codePoint == '\t') {
+                injectTransientKey(XKeycode.KEY_TAB, 0, scheduler);
+                i += charLen;
+                continue;
+            }
+            int keysym = unicodeToKeysym(codePoint);
+            if (keysym == 0) {
+                i += charLen;
+                continue;
+            }
+            XKeycode xKeycode = getCustomXKeycodeForKeysym(keysym, i > 0);
+            if (xKeycode == null) {
+                String remaining = chars.substring(i, limit);
+                scheduler.schedule(() -> injectCharacters(remaining, scheduler), CUSTOM_KEY_BATCH_DELAY_MS);
+                return;
+            }
+            injectTransientKey(xKeycode, keysym, scheduler);
+            i += charLen;
         }
-        for (XKeycode xKeycode : customKeys) {
-            int index = xKeycode.id - MIN_KEYCODE;
-            keysyms[index*KEYSYMS_PER_KEYCODE+0] = 0;
-            keysyms[index*KEYSYMS_PER_KEYCODE+1] = 0;
+    }
+
+    private void injectTransientKey(XKeycode xKeycode, int keysym, DelayedReleaseScheduler scheduler) {
+        int keycode = xKeycode.id & 0xff;
+        int seq = ++transientReleaseSeq[keycode];
+        injectKeyRelease(xKeycode);
+        injectKeyPress(xKeycode, keysym);
+        scheduler.schedule(() -> {
+            if (transientReleaseSeq[keycode] == seq) injectKeyRelease(xKeycode);
+        }, CUSTOM_KEY_RELEASE_DELAY_MS);
+    }
+
+    private boolean isKeyPressed(byte keycode) {
+        if (xServer != null) {
+            try (XLock lock = xServer.lock(XServer.Lockable.INPUT_DEVICE)) {
+                return pressedKeys.contains(keycode);
+            }
         }
-        return XKeycode.KEY_CUSTOM_1;
+        return pressedKeys.contains(keycode);
+    }
+
+    private void injectKeyPress(XKeycode xKeycode, int keysym) {
+        if (xServer != null) {
+            xServer.injectKeyPress(xKeycode, keysym);
+        }
+        else setKeyPress(xKeycode.id, keysym);
+    }
+
+    private void injectKeyRelease(XKeycode xKeycode) {
+        if (xServer != null) {
+            xServer.injectKeyRelease(xKeycode);
+        }
+        else setKeyRelease(xKeycode.id);
+    }
+
+    private XKeycode getCustomXKeycodeForKeysym(int keysym, boolean deferIfAllPressed) {
+        for (XKeycode xKeycode : CUSTOM_KEYS) {
+            if (hasKeysym(xKeycode.id, keysym)) return xKeycode;
+        }
+        for (int i = 0; i < CUSTOM_KEYS.length; i++) {
+            int index = (CUSTOM_KEYS[i].id & 0xff) - MIN_KEYCODE;
+            if (keysyms[index * KEYSYMS_PER_KEYCODE] == 0) {
+                nextCustomKeyIndex = (i + 1) % CUSTOM_KEYS.length;
+                return CUSTOM_KEYS[i];
+            }
+        }
+        for (int offset = 0; offset < CUSTOM_KEYS.length; offset++) {
+            int slot = (nextCustomKeyIndex + offset) % CUSTOM_KEYS.length;
+            if (!isKeyPressed(CUSTOM_KEYS[slot].id)) {
+                nextCustomKeyIndex = (slot + 1) % CUSTOM_KEYS.length;
+                return CUSTOM_KEYS[slot];
+            }
+        }
+        if (deferIfAllPressed) return null;
+        XKeycode xKeycode = CUSTOM_KEYS[nextCustomKeyIndex];
+        nextCustomKeyIndex = (nextCustomKeyIndex + 1) % CUSTOM_KEYS.length;
+        return xKeycode;
     }
 
     private static XKeycode[] createKeycodeMap() {
