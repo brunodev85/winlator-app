@@ -43,8 +43,9 @@ JNIEXPORT jlong JNICALL
 Java_com_winlator_xenvironment_components_VortekRendererComponent_createVkContext(JNIEnv *env,
                                                                                   jobject obj,
                                                                                   jint clientFd,
+                                                                                  jint requestLength,
                                                                                   jobject options) {
-    VkContext* context = createVkContext(env, obj, clientFd, options);
+    VkContext* context = createVkContext(env, obj, clientFd, requestLength, options);
     return context ? (jlong)context : 0;
 }
 

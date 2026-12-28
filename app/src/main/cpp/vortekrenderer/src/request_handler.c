@@ -1245,6 +1245,7 @@ void vt_handle_vkEndCommandBuffer(VkContext* context) {
 #endif
 
         if (handleRequestFunc) handleRequestFunc(context);
+        else println("vortek: dropping unknown request code %d", requestCode);
         context->inputBuffer = inputBuffer;
 
         position += size + HEADER_SIZE;

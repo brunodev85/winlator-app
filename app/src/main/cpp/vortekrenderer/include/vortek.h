@@ -1,4 +1,6 @@
 #define HEADER_SIZE 8
+#define VORTEK_PROTOCOL_VERSION 1
+#define VORTEK_HELLO_BODY_MAX_BYTES 64
 #define DEVICE_NAME "Vortek (%s)"
 #define ENABLE_VALIDATION_LAYER 0 // FIXME set to 0 and remove libVkLayer_khronos_validation.so from jniLibs
 #define DEBUG_MODE 0 // FIXME set to 0

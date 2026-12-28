@@ -159,7 +159,7 @@ public class VortekRendererComponent extends EnvironmentComponent implements Con
         int requestLength = inputStream.readInt();
 
         if (requestCode == REQUEST_CODE_CREATE_CONTEXT) {
-            long contextPtr = createVkContext(client.fd, options);
+            long contextPtr = createVkContext(client.fd, requestLength, options);
             if (contextPtr > 0) {
                 client.setTag(contextPtr);
             }
@@ -175,7 +175,7 @@ public class VortekRendererComponent extends EnvironmentComponent implements Con
         return true;
     }
 
-    private native long createVkContext(int clientFd, Options options);
+    private native long createVkContext(int clientFd, int requestLength, Options options);
 
     private native void destroyVkContext(long contextPtr);
 
