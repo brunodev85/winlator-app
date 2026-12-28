@@ -321,6 +321,13 @@
                         android:id="@+id/SDInputMapperType"
                         android:layout_width="match_parent"
                         android:entries="@array/dinput_mapper_type_entries" />
+
+                    <CheckBox
+                        android:id="@+id/CBSimTouchScreen"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/simulate_touch_screen"
+                        android:layout_marginTop="4dp" />
                 </LinearLayout>
 
                 <TextView

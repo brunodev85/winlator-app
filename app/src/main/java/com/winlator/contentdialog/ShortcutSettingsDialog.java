@@ -91,6 +91,9 @@ public class ShortcutSettingsDialog extends ContentDialog {
         final Spinner sDInputMapperType = findViewById(R.id.SDInputMapperType);
         sDInputMapperType.setSelection(Byte.parseByte(shortcut.getExtra("dinputMapperType", String.valueOf(GamepadHandler.DINPUT_MAPPER_TYPE_XINPUT))));
 
+        final CheckBox cbSimTouchScreen = findViewById(R.id.CBSimTouchScreen);
+        cbSimTouchScreen.setChecked(shortcut.getExtra("simTouchScreen", "0").equals("1"));
+
         ContainerDetailFragment.createWinComponentsTab(getContentView(), shortcut.getExtra("wincomponents", shortcut.container.getWinComponents()));
         final EnvVarsView envVarsView = createEnvVarsTab();
 
@@ -189,6 +192,8 @@ public class ShortcutSettingsDialog extends ContentDialog {
 
             int dinputMapperType = sDInputMapperType.getSelectedItemPosition();
             shortcut.putExtra("dinputMapperType", dinputMapperType != GamepadHandler.DINPUT_MAPPER_TYPE_XINPUT ? String.valueOf(dinputMapperType) : null);
+
+            shortcut.putExtra("simTouchScreen", cbSimTouchScreen.isChecked() ? "1" : null);
 
             shortcut.saveData();
             if (!shortcut.name.equals(name) && !name.isEmpty()) renameShortcut(name);
