@@ -8,12 +8,25 @@ import com.winlator.xconnector.XOutputStream;
 import com.winlator.xconnector.XStreamLock;
 import com.winlator.xserver.Keyboard;
 import com.winlator.xserver.XClient;
+import com.winlator.xserver.XKeycode;
 import com.winlator.xserver.errors.BadValue;
 import com.winlator.xserver.errors.XRequestError;
 
 import java.io.IOException;
 
 public abstract class KeyboardRequests {
+    private static final byte KEYCODES_PER_MODIFIER = 2;
+    private static final byte[] MODIFIER_MAPPING = {
+        XKeycode.KEY_SHIFT_L.id, XKeycode.KEY_SHIFT_R.id,
+        XKeycode.KEY_CAPS_LOCK.id, 0,
+        XKeycode.KEY_CTRL_L.id, XKeycode.KEY_CTRL_R.id,
+        XKeycode.KEY_ALT_L.id, XKeycode.KEY_ALT_R.id,
+        XKeycode.KEY_NUM_LOCK.id, 0,
+        0, 0,
+        0, 0,
+        0, 0
+    };
+
     static int[] getKeyboardMappingKeysyms(Keyboard keyboard, int firstKeycode, int count) throws BadValue {
         if (firstKeycode < Keyboard.MIN_KEYCODE || count < 0 || firstKeycode + count - 1 > Keyboard.MAX_KEYCODE) {
             throw new BadValue(firstKeycode);
@@ -48,11 +61,11 @@ public abstract class KeyboardRequests {
     public static void getModifierMapping(XClient client, XInputStream inputStream, XOutputStream outputStream) throws IOException, XRequestError {
         try (XStreamLock lock = outputStream.lock()) {
             outputStream.writeByte(RESPONSE_CODE_SUCCESS);
-            outputStream.writeByte((byte)1);
+            outputStream.writeByte(KEYCODES_PER_MODIFIER);
             outputStream.writeShort(client.getSequenceNumber());
-            outputStream.writeInt(2);
+            outputStream.writeInt(MODIFIER_MAPPING.length / 4);
             outputStream.writePad(24);
-            outputStream.writePad(8);
+            outputStream.write(MODIFIER_MAPPING);
         }
     }
 }
