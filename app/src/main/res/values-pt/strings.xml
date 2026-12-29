@@ -303,4 +303,6 @@
     <string name="present_mode">Modo de Apresentação</string>
     <string name="async_pipeline_creation">Criação de pipeline assíncrono</string>
     <string name="file_location">Local do Arquivo</string>
+    <string name="create_shortcut">Criar Atalho</string>
+    <string name="shortcut_created">Atalho criado</string>
 </resources>

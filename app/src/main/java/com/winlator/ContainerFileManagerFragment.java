@@ -24,6 +24,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.winlator.container.Container;
 import com.winlator.container.FileInfo;
+import com.winlator.container.ShortcutCreator;
 import com.winlator.contentdialog.ContentDialog;
 import com.winlator.contentdialog.FileInfoDialog;
 import com.winlator.core.AppUtils;
@@ -39,7 +40,9 @@ import java.io.File;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class ContainerFileManagerFragment extends BaseFileManagerFragment<FileInfo> {
@@ -120,6 +123,37 @@ public class ContainerFileManagerFragment extends BaseFileManagerFragment<FileIn
             boolean success = MSLink.createFile(linkInfo, targetFile);
             if (success) AppUtils.showToast(context, R.string.file_added_to_favorites);
         }
+    }
+
+    private boolean canCreateShortcut(FileInfo file) {
+        if (file.type != FileInfo.Type.FILE) return false;
+        MSLink.LinkInfo linkInfo = null;
+        if (FileUtils.getExtension(file.path).equalsIgnoreCase("lnk")) {
+            linkInfo = ShortcutCreator.extractLinkInfoSafe(file.toFile());
+        }
+        return ShortcutCreator.canCreateFromFile(true, file.path, linkInfo);
+    }
+
+    private void createShortcut(FileInfo file) {
+        final Activity activity = getActivity();
+        if (activity == null) return;
+
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        executor.execute(() -> {
+            Object icon = getIconForFile(file);
+            Bitmap bitmap = icon instanceof Bitmap ? (Bitmap)icon : null;
+            ShortcutCreator.CreateResult result = ShortcutCreator.create(container, file.toFile(), bitmap);
+            activity.runOnUiThread(() -> {
+                if (activity.isFinishing() || activity.isDestroyed()) return;
+                if (result == ShortcutCreator.CreateResult.CREATED) {
+                    AppUtils.showToast(activity, R.string.shortcut_created);
+                }
+                else if (result == ShortcutCreator.CreateResult.ALREADY_EXISTS) {
+                    AppUtils.showToast(activity, R.string.there_already_file_with_that_name);
+                }
+            });
+        });
+        executor.shutdown();
     }
 
     @Override
@@ -337,9 +371,15 @@ public class ContainerFileManagerFragment extends BaseFileManagerFragment<FileIn
                 menu.findItem(R.id.menu_item_remove).setVisible(false);
                 menu.findItem(R.id.menu_item_rename).setVisible(false);
                 menu.findItem(R.id.menu_item_add_favorite).setVisible(false);
+                menu.findItem(R.id.menu_item_create_shortcut).setVisible(false);
             }
-            else if (folderStack.peek().name.equals("Favorites")) {
-                menu.findItem(R.id.menu_item_add_favorite).setVisible(false);
+            else {
+                if (folderStack.peek().name.equals("Favorites")) {
+                    menu.findItem(R.id.menu_item_add_favorite).setVisible(false);
+                }
+                if (!canCreateShortcut(file)) {
+                    menu.findItem(R.id.menu_item_create_shortcut).setVisible(false);
+                }
             }
 
             listItemMenu.setOnMenuItemClickListener((menuItem) -> {
@@ -362,6 +402,9 @@ public class ContainerFileManagerFragment extends BaseFileManagerFragment<FileIn
                         break;
                     case R.id.menu_item_add_favorite:
                         addFavorite(file);
+                        break;
+                    case R.id.menu_item_create_shortcut:
+                        createShortcut(file);
                         break;
                     case R.id.menu_item_info:
                         (new FileInfoDialog(context, file, container)).show();
@@ -405,7 +448,7 @@ public class ContainerFileManagerFragment extends BaseFileManagerFragment<FileIn
             return R.drawable.container_drive;
         }
         else {
-            String extension = FileUtils.getExtension(file.path);
+            String extension = FileUtils.getExtension(file.path).toLowerCase(Locale.ENGLISH);
 
             switch (extension) {
                 case "exe": {
@@ -423,7 +466,7 @@ public class ContainerFileManagerFragment extends BaseFileManagerFragment<FileIn
                 case "dll":
                     return R.drawable.container_file_library;
                 case "lnk": {
-                    MSLink.LinkInfo linkInfo = file.getLinkinfo();
+                    MSLink.LinkInfo linkInfo = ShortcutCreator.extractLinkInfoSafe(file.toFile());
                     if (linkInfo != null) {
                         if (linkInfo.isDirectory) {
                             return R.drawable.container_folder;

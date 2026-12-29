@@ -14,6 +14,7 @@ import java.io.File;
 import java.util.Iterator;
 
 public class Shortcut {
+    public static final short[] ICON_SIZES = {256, 128, 96, 80, 72, 64, 48, 40, 32, 24, 20, 16};
     public final Container container;
     public final String name;
     public final String path;
@@ -41,7 +42,6 @@ public class Shortcut {
             String wmClass = "";
             String section = "";
 
-            final short[] iconSizes = {256, 128, 96, 80, 72, 64, 48, 40, 32, 24, 20, 16};
             int index;
             for (String line : FileUtils.readLines(file, true)) {
                 if (line.startsWith("#")) continue;
@@ -57,7 +57,7 @@ public class Shortcut {
                     if (section.equals("Desktop Entry")) {
                         if (key.equals("Exec")) execArgs = value;
                         if (key.equals("Icon")) {
-                            for (short iconSize : iconSizes) {
+                            for (short iconSize : ICON_SIZES) {
                                 iconFile = new File(container.getIconsDir(iconSize), value+".png");
                                 if (iconFile.isFile()) {
                                     BitmapFactory.Options options = null;
