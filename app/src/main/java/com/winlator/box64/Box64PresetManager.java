@@ -65,7 +65,7 @@ public abstract class Box64PresetManager {
             envVars.put("BOX64_DYNAREC_BIGBLOCK", "3");
             envVars.put("BOX64_DYNAREC_STRONGMEM", "0");
             envVars.put("BOX64_DYNAREC_FORWARD", "512");
-            envVars.put("BOX64_DYNAREC_CALLRET", "1");
+            envVars.put("BOX64_DYNAREC_CALLRET", "2");
             envVars.put("BOX64_DYNAREC_WAIT", "1");
             envVars.put("BOX64_DYNAREC_NATIVEFLAGS", "1");
             envVars.put("BOX64_DYNAREC_WEAKBARRIER", "2");
