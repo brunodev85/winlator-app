@@ -17,6 +17,8 @@ import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.CheckBox;
 import android.widget.FrameLayout;
+import android.widget.RadioGroup;
+import android.widget.ScrollView;
 import android.widget.Spinner;
 
 import androidx.annotation.NonNull;
@@ -598,6 +600,18 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         touchpadView.setMouseAcceleration(preferences.getBoolean("mouse_acceleration", false));
         touchpadView.setMouseAccelerationAmount(preferences.getFloat("mouse_acceleration_amount", 1.5f));
         touchpadView.setMoveCursorToTouchpoint(preferences.getBoolean("move_cursor_to_touchpoint", false));
+        touchpadView.setTouchGestures(
+            preferences.getBoolean("touch_gestures", false),
+            preferences.getBoolean("touch_gesture_scroll", false),
+            preferences.getBoolean("touch_gesture_pinch", false),
+            preferences.getBoolean("touch_gesture_pinch_magnify", true),
+            preferences.getBoolean("touch_gesture_magnify_on_pinch", false),
+            preferences.getBoolean("touch_gesture_invert_scroll_x", false),
+            preferences.getBoolean("touch_gesture_invert_scroll_y", false)
+        );
+        touchpadView.setMagnifierZoomCallback((zoom) -> {
+            if (magnifierView != null) magnifierView.setZoomValue(zoom);
+        });
         touchpadView.setSimTouchScreen(shortcut != null && shortcut.getExtra("simTouchScreen", "0").equals("1"));
         touchpadView.setFourFingersTapCallback(() -> {
             if (!drawerLayout.isDrawerOpen(GravityCompat.START)) drawerLayout.openDrawer(GravityCompat.START);
@@ -665,6 +679,50 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         final CheckBox cbSimTouchScreen = dialog.findViewById(R.id.CBSimTouchScreen);
         cbSimTouchScreen.setChecked(touchpadView.isSimTouchScreen());
 
+        final ScrollView svInputControls = dialog.findViewById(R.id.SVInputControls);
+        final CheckBox cbGestures = dialog.findViewById(R.id.CBGestures);
+        final View llGestureOptions = dialog.findViewById(R.id.LLGestureOptions);
+        final CheckBox cbGestureScroll = dialog.findViewById(R.id.CBGestureTwoFingerScroll);
+        final View llGestureScrollOptions = dialog.findViewById(R.id.LLGestureScrollOptions);
+        final CheckBox cbGestureInvertScrollX = dialog.findViewById(R.id.CBGestureInvertScrollX);
+        final CheckBox cbGestureInvertScrollY = dialog.findViewById(R.id.CBGestureInvertScrollY);
+        final CheckBox cbGesturePinch = dialog.findViewById(R.id.CBGesturePinchZoom);
+        final RadioGroup rgGesturePinchMode = dialog.findViewById(R.id.RGGesturePinchMode);
+        final View llGestureMagnifyAnchor = dialog.findViewById(R.id.LLGestureMagnifyAnchor);
+        final RadioGroup rgGestureMagnifyAnchor = dialog.findViewById(R.id.RGGestureMagnifyAnchor);
+
+        cbGestures.setChecked(touchpadView.isTouchGestures());
+        cbGestureScroll.setChecked(touchpadView.isGestureScroll());
+        cbGestureInvertScrollX.setChecked(touchpadView.isGestureInvertScrollX());
+        cbGestureInvertScrollY.setChecked(touchpadView.isGestureInvertScrollY());
+        cbGesturePinch.setChecked(touchpadView.isGesturePinch());
+        rgGesturePinchMode.check(touchpadView.isGesturePinchMagnify() ? R.id.RBGesturePinchMagnify : R.id.RBGesturePinchAppZoom);
+        rgGestureMagnifyAnchor.check(touchpadView.isGestureMagnifyOnPinch() ? R.id.RBGestureMagnifyPinchCenter : R.id.RBGestureMagnifyCursor);
+        Runnable updateMagnifyAnchorVisibility = () -> {
+            boolean show = cbGesturePinch.isChecked() && rgGesturePinchMode.getCheckedRadioButtonId() != R.id.RBGesturePinchAppZoom;
+            llGestureMagnifyAnchor.setVisibility(show ? View.VISIBLE : View.GONE);
+        };
+        llGestureOptions.setVisibility(cbGestures.isChecked() ? View.VISIBLE : View.GONE);
+        llGestureScrollOptions.setVisibility(cbGestureScroll.isChecked() ? View.VISIBLE : View.GONE);
+        rgGesturePinchMode.setVisibility(cbGesturePinch.isChecked() ? View.VISIBLE : View.GONE);
+        updateMagnifyAnchorVisibility.run();
+        cbGestures.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            llGestureOptions.setVisibility(isChecked ? View.VISIBLE : View.GONE);
+            if (isChecked) svInputControls.post(() -> svInputControls.fullScroll(View.FOCUS_DOWN));
+        });
+        cbGestureScroll.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            llGestureScrollOptions.setVisibility(isChecked ? View.VISIBLE : View.GONE);
+        });
+        cbGesturePinch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            rgGesturePinchMode.setVisibility(isChecked ? View.VISIBLE : View.GONE);
+            updateMagnifyAnchorVisibility.run();
+            if (isChecked) svInputControls.post(() -> svInputControls.fullScroll(View.FOCUS_DOWN));
+        });
+        rgGesturePinchMode.setOnCheckedChangeListener((group, checkedId) -> {
+            updateMagnifyAnchorVisibility.run();
+            if (checkedId != R.id.RBGesturePinchAppZoom) svInputControls.post(() -> svInputControls.fullScroll(View.FOCUS_DOWN));
+        });
+
         dialog.findViewById(R.id.BTSettings).setOnClickListener((v) -> {
             int position = sProfile.getSelectedItemPosition();
             Intent intent = new Intent(this, MainActivity.class);
@@ -682,6 +740,23 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             xServer.setRelativeMouseMovement(cbRelativeMouseMovement.isChecked());
             inputControlsView.setShowTouchscreenControls(cbShowTouchscreenControls.isChecked());
             touchpadView.setSimTouchScreen(cbSimTouchScreen.isChecked());
+            boolean gestures = cbGestures.isChecked();
+            boolean gestureScroll = cbGestureScroll.isChecked();
+            boolean gesturePinch = cbGesturePinch.isChecked();
+            boolean gesturePinchMagnify = rgGesturePinchMode.getCheckedRadioButtonId() != R.id.RBGesturePinchAppZoom;
+            boolean gestureMagnifyOnPinch = rgGestureMagnifyAnchor.getCheckedRadioButtonId() == R.id.RBGestureMagnifyPinchCenter;
+            boolean gestureInvertScrollX = cbGestureInvertScrollX.isChecked();
+            boolean gestureInvertScrollY = cbGestureInvertScrollY.isChecked();
+            touchpadView.setTouchGestures(gestures, gestureScroll, gesturePinch, gesturePinchMagnify, gestureMagnifyOnPinch, gestureInvertScrollX, gestureInvertScrollY);
+            preferences.edit()
+                .putBoolean("touch_gestures", gestures)
+                .putBoolean("touch_gesture_scroll", gestureScroll)
+                .putBoolean("touch_gesture_pinch", gesturePinch)
+                .putBoolean("touch_gesture_pinch_magnify", gesturePinchMagnify)
+                .putBoolean("touch_gesture_magnify_on_pinch", gestureMagnifyOnPinch)
+                .putBoolean("touch_gesture_invert_scroll_x", gestureInvertScrollX)
+                .putBoolean("touch_gesture_invert_scroll_y", gestureInvertScrollY)
+                .apply();
             int position = sProfile.getSelectedItemPosition();
             if (position > 0) {
                 showInputControls(inputControlsManager.getProfiles().get(position - 1));
