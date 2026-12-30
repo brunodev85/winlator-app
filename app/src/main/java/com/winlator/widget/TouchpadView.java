@@ -12,12 +12,17 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
 import com.winlator.core.AppUtils;
+import com.winlator.core.Callback;
 import com.winlator.math.Mathf;
 import com.winlator.math.XForm;
+import com.winlator.renderer.GLRenderer;
 import com.winlator.renderer.ViewTransformation;
 import com.winlator.winhandler.MouseEventFlags;
 import com.winlator.winhandler.WinHandler;
+import com.winlator.xserver.Keyboard;
 import com.winlator.xserver.Pointer;
+import com.winlator.xserver.XKeycode;
+import com.winlator.xserver.XLock;
 import com.winlator.xserver.XServer;
 
 public class TouchpadView extends View implements View.OnCapturedPointerListener {
@@ -37,9 +42,19 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
     private boolean pointerButtonRightEnabled = true;
     private boolean moveCursorToTouchpoint = false;
     private boolean simTouchScreen = false;
+    private boolean touchGestures = false;
+    private boolean gestureScroll = false;
+    private boolean gesturePinch = false;
+    private boolean gesturePinchMagnify = true;
+    private boolean gestureMagnifyOnPinch = false;
+    private boolean gestureInvertScrollX = false;
+    private boolean gestureInvertScrollY = false;
+    private boolean suppressClicksUntilAllUp = false;
+    private Callback<Float> magnifierZoomCallback;
     private Runnable simTouchHoldTask;
     private Runnable simTouchReleaseTask;
     private final SimTouchController simTouchController;
+    private final TouchGestureController touchGestureController;
     private Finger fingerPointerButtonLeft;
     private Finger fingerPointerButtonRight;
     private float scrollAccumY = 0;
@@ -116,6 +131,80 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
             @Override
             public long nowMs() {
                 return SystemClock.uptimeMillis();
+            }
+        });
+
+        touchGestureController = new TouchGestureController(new TouchGestureController.Sink() {
+            @Override
+            public void onGestureStart(int midX, int midY, boolean isPinch) {
+                if (!isEnabled()) return;
+                GLRenderer renderer = xServer.getRenderer();
+                float zoom = renderer != null ? renderer.getMagnifierZoom() : 1.0f;
+                if (isPinch && gesturePinchMagnify) {
+                    if (gestureMagnifyOnPinch) {
+                        int targetX = midX;
+                        int targetY = midY;
+                        if (zoom > 1.0f) {
+                            float offsetX = Mathf.clamp(xServer.pointer.getX() * zoom - xServer.screenInfo.width * 0.5f,
+                                    0, xServer.screenInfo.width * (zoom - 1.0f));
+                            float offsetY = Mathf.clamp(xServer.pointer.getY() * zoom - xServer.screenInfo.height * 0.5f,
+                                    0, xServer.screenInfo.height * (zoom - 1.0f));
+                            targetX = Math.round((midX + offsetX) / zoom);
+                            targetY = Math.round((midY + offsetY) / zoom);
+                        }
+                        xServer.injectPointerMove(targetX, targetY);
+                    }
+                    return;
+                }
+                if (zoom == 1.0f && (simTouchScreen || moveCursorToTouchpoint)) {
+                    xServer.injectPointerMove(midX, midY);
+                }
+            }
+
+            @Override
+            public void onPinchMagnify(float scaleFactor) {
+                GLRenderer renderer = xServer.getRenderer();
+                if (!isEnabled() || renderer == null) return;
+                float nextZoom = Mathf.clamp(renderer.getMagnifierZoom() * scaleFactor, 1.0f, 3.0f);
+                renderer.setMagnifierZoom(nextZoom);
+                if (magnifierZoomCallback != null) magnifierZoomCallback.call(nextZoom);
+            }
+
+            @Override
+            public boolean pressCtrlIfNotHeld() {
+                if (!isEnabled()) return false;
+                try (XLock lock = xServer.lock(XServer.Lockable.WINDOW_MANAGER, XServer.Lockable.INPUT_DEVICE)) {
+                    if (xServer.keyboard.getModifiersMask().isSet(Keyboard.getModifierFlag(XKeycode.KEY_CTRL_L.id))) {
+                        return false;
+                    }
+                    xServer.keyboard.setKeyPress(XKeycode.KEY_CTRL_L.id, 0);
+                    return true;
+                }
+            }
+
+            @Override
+            public void releaseCtrl() {
+                xServer.injectKeyRelease(XKeycode.KEY_CTRL_L);
+            }
+
+            @Override
+            public void scrollUp() {
+                injectScrollButton(Pointer.Button.BUTTON_SCROLL_UP);
+            }
+
+            @Override
+            public void scrollDown() {
+                injectScrollButton(Pointer.Button.BUTTON_SCROLL_DOWN);
+            }
+
+            @Override
+            public void scrollLeft() {
+                injectScrollButton(Pointer.Button.BUTTON_SCROLL_CLICK_LEFT);
+            }
+
+            @Override
+            public void scrollRight() {
+                injectScrollButton(Pointer.Button.BUTTON_SCROLL_CLICK_RIGHT);
             }
         });
     }
@@ -212,17 +301,29 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
                 scrolling = false;
                 fingers[pointerId] = new Finger(event.getX(actionIndex), event.getY(actionIndex));
                 numFingers++;
+                if (numFingers == 1) suppressClicksUntilAllUp = false;
                 if (simTouchScreen) {
                     if (numFingers == 1) {
                         if (isEnabled()) simTouchController.onFingerDown(fingers[pointerId].x, fingers[pointerId].y, pointerButtonLeftEnabled);
                     }
                     else simTouchController.onMultiFingerStart();
                 }
+                if (hasActiveTouchGestures()) {
+                    if (numFingers == 2) {
+                        dispatchTwoFingerGestureDown();
+                    }
+                    else if (numFingers > 2 && touchGestureController.end()) {
+                        suppressClicksUntilAllUp = true;
+                    }
+                }
                 break;
             case MotionEvent.ACTION_MOVE:
                 if (event.isFromSource(InputDevice.SOURCE_MOUSE)) {
                     float[] transformedPoint = XForm.transformPoint(xform, event.getX(), event.getY());
                     if (isEnabled()) xServer.injectPointerMove((int)transformedPoint[0], (int)transformedPoint[1]);
+                }
+                else if (hasActiveTouchGestures()) {
+                    handleTouchGesturesMove(event);
                 }
                 else {
                     for (byte i = 0; i < MAX_FINGERS; i++) {
@@ -251,15 +352,12 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
             case MotionEvent.ACTION_POINTER_UP:
                 if (fingers[pointerId] != null) {
                     fingers[pointerId].update(event.getX(actionIndex), event.getY(actionIndex));
-                    if (simTouchScreen && numFingers == 1) {
-                        if (isEnabled()) simTouchController.onFingerUp(fingers[pointerId].x, fingers[pointerId].y);
-                    }
-                    else handleFingerUp(fingers[pointerId]);
-                    fingers[pointerId] = null;
-                    numFingers--;
+                    releaseFinger(pointerId);
                 }
                 break;
             case MotionEvent.ACTION_CANCEL:
+                touchGestureController.end();
+                suppressClicksUntilAllUp = false;
                 if (simTouchScreen) simTouchController.cancel();
                 for (byte i = 0; i < MAX_FINGERS; i++) fingers[i] = null;
                 numFingers = 0;
@@ -361,11 +459,87 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
         }
     }
 
+    private Finger findFirstFinger() {
+        for (byte i = 0; i < MAX_FINGERS; i++) {
+            if (fingers[i] != null) return fingers[i];
+        }
+        return null;
+    }
+
     private Finger findSecondFinger(Finger finger) {
         for (byte i = 0; i < MAX_FINGERS; i++) {
             if (fingers[i] != null && fingers[i] != finger) return fingers[i];
         }
         return null;
+    }
+
+    private float resolutionScale() {
+        return 1000.0f / Math.max(1, Math.min(xServer.screenInfo.width, xServer.screenInfo.height));
+    }
+
+    private void dispatchTwoFingerGestureDown() {
+        Finger finger1 = findFirstFinger();
+        Finger finger2 = finger1 != null ? findSecondFinger(finger1) : null;
+        if (finger1 != null && finger2 != null) {
+            touchGestureController.onTwoFingersDown(finger1.x, finger1.y, finger2.x, finger2.y, resolutionScale());
+        }
+    }
+
+    private void dispatchTwoFingerGestureMove() {
+        Finger finger1 = findFirstFinger();
+        Finger finger2 = finger1 != null ? findSecondFinger(finger1) : null;
+        if (finger1 != null && finger2 != null) {
+            touchGestureController.onTwoFingersMove(finger1.x, finger1.y, finger2.x, finger2.y, resolutionScale());
+        }
+    }
+
+    private void releaseFinger(int pointerId) {
+        if (hasActiveTouchGestures() && numFingers == 2 && touchGestureController.end()) {
+            suppressClicksUntilAllUp = true;
+        }
+        if (!suppressClicksUntilAllUp) {
+            if (simTouchScreen && numFingers == 1) {
+                if (isEnabled()) simTouchController.onFingerUp(fingers[pointerId].x, fingers[pointerId].y);
+            }
+            else handleFingerUp(fingers[pointerId]);
+        }
+        else {
+            releasePointerButtonLeft(fingers[pointerId]);
+            releasePointerButtonRight(fingers[pointerId]);
+        }
+        fingers[pointerId] = null;
+        numFingers--;
+        if (numFingers == 0) suppressClicksUntilAllUp = false;
+    }
+
+    private void handleTouchGesturesMove(MotionEvent event) {
+        for (byte i = 0; i < MAX_FINGERS; i++) {
+            if (fingers[i] == null) continue;
+            int pointerIndex = event.findPointerIndex(i);
+            if (pointerIndex >= 0) {
+                fingers[i].update(event.getX(pointerIndex), event.getY(pointerIndex));
+            }
+            else releaseFinger(i);
+        }
+
+        if (numFingers == 2) {
+            if (isEnabled()) dispatchTwoFingerGestureMove();
+        }
+        else if (numFingers == 1 && !suppressClicksUntilAllUp) {
+            Finger active = findFirstFinger();
+            if (active != null) {
+                if (simTouchScreen) {
+                    if (isEnabled()) simTouchController.onFingerMove(active.x, active.y);
+                }
+                else handleFingerMove(active);
+            }
+        }
+    }
+
+    private void injectScrollButton(Pointer.Button button) {
+        if (!isEnabled()) return;
+        xServer.injectPointerButtonPress(button);
+        xServer.injectPointerButtonRelease(button);
     }
 
     private void pressPointerButtonLeft(Finger finger) {
@@ -449,15 +623,75 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
         this.simTouchScreen = simTouchScreen;
     }
 
+    private boolean hasActiveTouchGestures() {
+        return touchGestures && touchGestureController.isAnyEnabled();
+    }
+
+    public boolean isTouchGestures() {
+        return touchGestures;
+    }
+
+    public boolean isGestureScroll() {
+        return gestureScroll;
+    }
+
+    public boolean isGesturePinch() {
+        return gesturePinch;
+    }
+
+    public boolean isGesturePinchMagnify() {
+        return gesturePinchMagnify;
+    }
+
+    public boolean isGestureMagnifyOnPinch() {
+        return gestureMagnifyOnPinch;
+    }
+
+    public boolean isGestureInvertScrollX() {
+        return gestureInvertScrollX;
+    }
+
+    public boolean isGestureInvertScrollY() {
+        return gestureInvertScrollY;
+    }
+
+    public void setMagnifierZoomCallback(Callback<Float> magnifierZoomCallback) {
+        this.magnifierZoomCallback = magnifierZoomCallback;
+    }
+
+    public void setTouchGestures(boolean touchGestures, boolean scroll, boolean pinch, boolean pinchMagnify,
+                                 boolean magnifyOnPinch, boolean invertScrollX, boolean invertScrollY) {
+        this.touchGestures = touchGestures;
+        this.gestureScroll = scroll;
+        this.gesturePinch = pinch;
+        this.gesturePinchMagnify = pinchMagnify;
+        this.gestureMagnifyOnPinch = magnifyOnPinch;
+        this.gestureInvertScrollX = invertScrollX;
+        this.gestureInvertScrollY = invertScrollY;
+        touchGestureController.setConfig(scroll, pinch, pinchMagnify, invertScrollX, invertScrollY);
+        if (!hasActiveTouchGestures()) {
+            touchGestureController.end();
+            suppressClicksUntilAllUp = false;
+        }
+    }
+
     @Override
     public void setEnabled(boolean enabled) {
-        if (!enabled && simTouchScreen) simTouchController.cancel();
+        if (!enabled) {
+            if (simTouchScreen) simTouchController.cancel();
+            if (hasActiveTouchGestures()) {
+                touchGestureController.end();
+                suppressClicksUntilAllUp = false;
+            }
+        }
         super.setEnabled(enabled);
     }
 
     @Override
     protected void onDetachedFromWindow() {
         simTouchController.cancel();
+        touchGestureController.end();
+        suppressClicksUntilAllUp = false;
         super.onDetachedFromWindow();
     }
 

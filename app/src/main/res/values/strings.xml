@@ -252,6 +252,16 @@
     <string name="hide_mouse_cursor">Hide mouse cursor</string>
     <string name="move_cursor_to_touchpoint">Move Cursor to Touchpoint</string>
     <string name="simulate_touch_screen">Simulate Touch Screen</string>
+    <string name="gestures">Gestures</string>
+    <string name="two_finger_scroll">Two-finger scroll</string>
+    <string name="pinch_to_zoom">Pinch-to-zoom</string>
+    <string name="magnify">Magnify</string>
+    <string name="zoom_app">Zoom app</string>
+    <string name="magnify_at">Magnify at</string>
+    <string name="magnify_cursor">Cursor</string>
+    <string name="magnify_pinch_center">Pinch</string>
+    <string name="invert_x">Invert X</string>
+    <string name="invert_y">Invert Y</string>
     <string name="dpi_font_size">DPI (Font Size)</string>
     <string name="gamepad_model">Gamepad Model</string>
     <string name="file_manager">File Manager</string>
