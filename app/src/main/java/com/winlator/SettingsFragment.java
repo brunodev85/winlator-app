@@ -526,22 +526,60 @@ public class SettingsFragment extends Fragment {
         }
     }
 
+    // Escape hatch for breaking changes: raise this and every stored pick below it bumps up on
+    // the next app update. "" = no version is known broken, so every pick is kept.
+    private static final String MIN_BOX64_VERSION = "";
+
     public static void resetPreferenceVersions(AppCompatActivity activity) {
         SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(activity);
         SharedPreferences.Editor editor = preferences.edit();
-        String box64Version = preferences.getString("box64_version", DefaultVersion.BOX64);
-        if (!isRunnableBox64(box64Version, activity)) {
-            editor.putString("box64_version", DefaultVersion.BOX64);
-        }
+        List<String> builtinNames = GeneralComponents.getBuiltinComponentNames(GeneralComponents.Type.BOX64);
+        List<String> installedNames = GeneralComponents.getInstalledComponentNames(GeneralComponents.Type.BOX64, activity);
+        updateBox64Preference(preferences, editor, MIN_BOX64_VERSION, DefaultVersion.BOX64, builtinNames, installedNames);
         editor.remove("current_box64_version");
         editor.remove("current_graphics_driver");
         editor.apply();
     }
 
-    private static boolean isRunnableBox64(String version, Context context) {
-        List<String> builtinNames = GeneralComponents.getBuiltinComponentNames(GeneralComponents.Type.BOX64);
-        List<String> installedNames = GeneralComponents.getInstalledComponentNames(GeneralComponents.Type.BOX64, context);
-        return isKnownBox64Version(version, builtinNames, installedNames);
+    static void updateBox64Preference(
+        SharedPreferences preferences, SharedPreferences.Editor editor,
+        String floor, String defaultVersion,
+        List<String> builtinNames, List<String> installedNames
+    ) {
+        String storedVersion = preferences.getString("box64_version", defaultVersion);
+        String candidate = enforceMinBox64Version(storedVersion, floor);
+        String resolved = isKnownBox64Version(candidate, builtinNames, installedNames) ? candidate : defaultVersion;
+        if (!resolved.equals(storedVersion)) {
+            editor.putString("box64_version", resolved);
+        }
+    }
+
+    static String enforceMinBox64Version(String version, String floor) {
+        if (version == null || floor == null || floor.isEmpty()) return version;
+        return compareVersions(version, floor) < 0 ? floor : version;
+    }
+
+    // Compares dotted numeric versions ("0.4.10" > "0.4.9"); a non-digit suffix like "0.4.4-custom" compares by its numeric part.
+    static int compareVersions(String a, String b) {
+        String[] aParts = a.split("\\.");
+        String[] bParts = b.split("\\.");
+        int count = Math.max(aParts.length, bParts.length);
+        for (int i = 0; i < count; i++) {
+            int result = Integer.compare(
+                parseSegment(i < aParts.length ? aParts[i] : ""),
+                parseSegment(i < bParts.length ? bParts[i] : "")
+            );
+            if (result != 0) return result;
+        }
+        return 0;
+    }
+
+    private static int parseSegment(String segment) {
+        int end = 0;
+        while (end < segment.length() && Character.isDigit(segment.charAt(end))) end++;
+        if (end == 0) return 0;
+        if (end > 9) end = 9; // cap absurd digit runs below Integer.MAX_VALUE
+        return Integer.parseInt(segment.substring(0, end));
     }
 
     static boolean isKnownBox64Version(String version, List<String> builtinNames, List<String> installedNames) {
